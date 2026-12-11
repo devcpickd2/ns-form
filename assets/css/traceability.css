@@ -1,0 +1,390 @@
+/* =========================================================
+   TRACEABILITY - tema lilac (memakai variabel dari style.css)
+   ========================================================= */
+
+/* ---------- Container & variabel ---------- */
+.container.container-traceability {
+    --c-danger: #d93f55;
+    --c-danger-soft: #fdecef;
+    --c-success: #14915f;
+    --c-ink: #1f2937;
+    --c-ink-soft: #4b5563;
+    --c-ink-faint: #9ca3af;
+    --c-line: var(--line);
+    --c-bg: var(--snow);
+    --c-card: #fff;
+    --c-lav-hover: #7C5FC0;
+    --ring: rgba(142, 114, 207, .35);
+    --r-lg: 14px;
+    --r-md: 10px;
+    --r-sm: 8px;
+    --sh-sm: 0 1px 3px rgba(90, 67, 144, .06);
+    --sh-md: 0 4px 16px rgba(90, 67, 144, .10);
+    --space: 20px;
+
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    margin: 0;
+    padding: 8px 25px 48px;
+    float: none;
+    color: var(--c-ink);
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    contain: inline-size; /* isi lebar tidak mendorong lebar halaman */
+}
+.container-traceability * { box-sizing: border-box; }
+
+/* ---------- Header halaman ---------- */
+.container-traceability .page-head {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 16px;
+    margin-bottom: var(--space); padding: 18px 24px;
+    background: var(--c-card); border: 1px solid var(--c-line);
+    border-radius: var(--r-lg); box-shadow: var(--sh-md);
+}
+.container-traceability .page-head-text { flex: 1 1 auto; min-width: 0; }
+.container-traceability .page-head-icon {
+    width: 52px; height: 52px; flex: 0 0 52px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--lav); border-radius: 14px; color: #fff; font-size: 22px;
+    box-shadow: 0 6px 16px rgba(142, 114, 207, .35);
+}
+.container-traceability .page-title { margin: 0; font-size: 28px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+.container-traceability .page-subtitle { margin: 4px 0 0; color: var(--c-ink-soft); font-size: 14.5px; }
+
+/* ---------- Tombol ---------- */
+.container-traceability .btn {
+    height: 42px; margin: 0; padding: 0 20px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    border: 0; border-radius: var(--r-sm);
+    font-size: 14px; font-weight: 600; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
+    transition: background-color .15s, transform .1s;
+}
+.container-traceability .btn:active { transform: translateY(1px); }
+.container-traceability .btn:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+.container-traceability .btn-primary { background: var(--lav); color: #fff; box-shadow: 0 4px 12px rgba(142, 114, 207, .3); }
+.container-traceability .btn-primary:hover { background: var(--c-lav-hover); }
+.container-traceability .btn-outline-primary { background: #fff; color: var(--lav-dark); border: 1.5px solid var(--lilac-2); }
+.container-traceability .btn-outline-primary:hover { background: var(--lilac); }
+.container-traceability .btn-secondary { background: var(--lilac); color: var(--lav-dark); border: 1.5px solid var(--lilac-2); }
+.container-traceability .btn-secondary:hover { background: var(--lilac-2); }
+.container-traceability .btn-danger { width: 36px; height: 36px; padding: 0; background: var(--c-danger-soft); color: var(--c-danger); }
+.container-traceability .btn-danger:hover { background: var(--c-danger); color: #fff; }
+
+.container-traceability .tr-actions { display: flex; gap: 10px; margin: 0; }
+.container-traceability .tr-pdf-form { margin: 0; }
+
+/* Toggle Aktual / Audit */
+.container-traceability .btn-group {
+    display: inline-flex; gap: 4px; max-width: 100%;
+    margin: 0 0 0 auto; padding: 4px;
+    background: var(--lilac); border-radius: var(--r-md);
+}
+.container-traceability .btn-group .btn { height: 36px; padding: 0 22px; }
+.container-traceability .btn-group .btn-outline-primary { background: transparent; border: 0; }
+.container-traceability .btn-group .btn-outline-primary:hover { background: var(--lilac-2); }
+
+/* ---------- Kartu pencarian ---------- */
+.container-traceability .search-card {
+    margin-bottom: var(--space); padding: 28px 30px;
+    background: var(--c-card); border: 1px solid var(--c-line); border-top: 4px solid var(--lav);
+    border-radius: var(--r-lg); box-shadow: var(--sh-md);
+}
+.container-traceability .search-grid {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+    gap: 14px; align-items: end;
+}
+.container-traceability .search-grid .form-group,
+.container-traceability .search-grid .form-group-actions { margin: 0; padding: 0; min-width: 0; }
+.container-traceability .search-grid .tr-actions { flex-wrap: nowrap; gap: 8px; }
+.container-traceability .search-grid .btn { height: 48px; padding: 0 18px; border-radius: var(--r-md); font-size: 14.5px; }
+
+.container-traceability .form-label { display: block; margin: 0 0 8px; color: var(--c-ink); font-size: 13.5px; font-weight: 600; }
+.container-traceability .form-control {
+    width: 100%; height: 42px; padding: 0 14px;
+    background: var(--c-bg); border: 1.5px solid var(--border); border-radius: var(--r-sm);
+    color: var(--c-ink); font-size: 14px;
+    transition: border-color .15s, background-color .15s, box-shadow .15s;
+}
+.container-traceability .form-control::placeholder { color: var(--c-ink-faint); }
+.container-traceability .form-control:focus {
+    outline: none; background: #fff; border-color: var(--lav-2);
+    box-shadow: 0 0 0 3px rgba(142, 114, 207, .18);
+}
+.container-traceability .input-icon { position: relative; }
+.container-traceability .input-icon > i {
+    position: absolute; left: 15px; top: 50%; transform: translateY(-50%);
+    color: var(--c-ink-faint); font-size: 14px; pointer-events: none;
+}
+.container-traceability .input-icon .form-control { height: 48px; padding-left: 42px; font-size: 14.5px; border-radius: var(--r-md); }
+
+/* ---------- Catatan, status kosong, error ---------- */
+.container-traceability .traceability-note {
+    max-width: 620px; margin: 26px auto 0; padding: 24px 20px 8px;
+    text-align: center; border-top: 1px dashed var(--c-line);
+    color: var(--c-ink-soft); font-size: 13.5px; line-height: 1.6;
+}
+.container-traceability .traceability-note-icon {
+    width: 54px; height: 54px; margin: 0 auto 12px;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--lilac); border-radius: 50%; color: var(--lav); font-size: 20px;
+}
+.container-traceability .traceability-note strong { display: block; margin-bottom: 4px; color: var(--c-ink); font-size: 14.5px; }
+.container-traceability .traceability-note small {
+    display: inline-block; margin-top: 12px; padding: 6px 14px;
+    background: var(--c-bg); border: 1px dashed var(--c-line); border-radius: 999px; color: var(--c-ink-faint);
+}
+
+.container-traceability .alert-error {
+    display: flex; gap: 10px; align-items: center; margin-bottom: var(--space); padding: 14px 18px;
+    background: var(--c-danger-soft); border: 1px solid #f6c5cd; border-radius: var(--r-md);
+    color: var(--c-danger); font-size: 14px; font-weight: 600;
+}
+.container-traceability .tr-empty {
+    display: flex; align-items: center; gap: 14px; padding: 20px 22px;
+    background: var(--c-bg); border: 1px dashed var(--c-line); border-radius: var(--r-md);
+    color: var(--c-ink-soft); font-size: 13px; text-align: left;
+}
+.container-traceability .tr-empty > i { color: var(--lav-2); font-size: 20px; }
+.container-traceability .tr-empty-inline { padding: 22px; text-align: left; color: var(--c-ink-faint); font-size: 13px; }
+
+#traceability-loading { padding: 28px 0; text-align: center; color: var(--c-ink-soft); }
+
+/* ---------- Kartu hasil utama ---------- */
+.container-traceability .trace-card {
+    min-width: 0; max-width: 100%; overflow: hidden; text-align: left;
+    background: var(--c-card); border: 1px solid var(--c-line); border-radius: var(--r-lg); box-shadow: var(--sh-md);
+}
+.container-traceability .trace-header {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 16px;
+    padding: 26px 30px;
+    background: linear-gradient(135deg, var(--lilac) 0%, #fff 75%); border-bottom: 1px solid var(--c-line);
+}
+.container-traceability .trace-form-title { margin-bottom: 4px; color: var(--lav-dark); font-size: 13px; font-weight: 700; }
+.container-traceability .trace-form-name { margin-bottom: 8px; font-size: 20px; font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.container-traceability .trace-code { margin-bottom: 12px; color: var(--c-ink-soft); font-size: 14px; }
+.container-traceability .trace-code strong { color: var(--c-ink); font-size: 15px; }
+.container-traceability .trace-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+.container-traceability .trace-body { padding: 28px 30px 32px; }
+
+.container-traceability .badge {
+    display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px;
+    border-radius: 999px; font-size: 12px; font-weight: 600;
+}
+.container-traceability .badge-primary { background: var(--lilac); color: var(--lav-dark); }
+.container-traceability .badge-secondary { background: #eceef4; color: var(--c-ink-soft); }
+
+/* ---------- Grid detail ---------- */
+.container-traceability .detail-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin: 0; }
+.container-traceability .detail-item { padding: 16px 18px; background: #fff; border: 1px solid var(--c-line); border-radius: var(--r-md); box-shadow: var(--sh-sm); }
+.container-traceability .detail-label { margin-bottom: 5px; color: var(--c-ink-faint); font-size: 12px; font-weight: 600; }
+.container-traceability .detail-value { font-size: 14px; font-weight: 600; word-break: break-word; }
+.container-traceability .section-title {
+    margin: var(--space) 0 12px; padding-left: 10px; border-left: 3px solid var(--lav);
+    font-size: 15.5px; font-weight: 700;
+}
+
+/* ---------- Seksi form terkait ---------- */
+.container-traceability .tr-section {
+    min-width: 0; max-width: 100%; margin-top: var(--space); overflow: hidden;
+    background: var(--c-card); border: 1px solid var(--c-line); border-radius: 12px; box-shadow: var(--sh-sm);
+}
+.container-traceability .tr-section-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 16px 24px; background: var(--lilac-3); border-bottom: 1px solid var(--c-line);
+}
+.container-traceability .tr-section-title { display: flex; align-items: center; gap: 10px; font-size: 15.5px; font-weight: 700; }
+.container-traceability .tr-section-icon {
+    width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
+    background: var(--lav); border-radius: 9px; color: #fff; font-size: 14px;
+}
+.container-traceability .tr-section-body { padding: 22px 24px; }
+
+.container-traceability .metal-info {
+    display: flex; flex-wrap: wrap; gap: 8px 32px; margin-bottom: 18px; padding: 14px 18px;
+    background: var(--c-bg); border: 1px solid var(--c-line); border-radius: var(--r-sm);
+    color: var(--c-ink-soft); font-size: 13px;
+}
+.container-traceability .metal-info strong { color: var(--c-ink); }
+
+/* ---------- Lipat/buka (details) ---------- */
+.container-traceability .tr-fold {
+    min-width: 0; max-width: 100%; margin-bottom: 14px; overflow: hidden;
+    background: #fff; border: 1px solid var(--c-line); border-radius: var(--r-md);
+}
+.container-traceability .tr-fold:last-child { margin-bottom: 0; }
+.container-traceability .tr-fold > summary {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 15px 20px; background: var(--c-bg); list-style: none; cursor: pointer;
+    font-size: 13.5px; font-weight: 600; transition: background-color .12s;
+}
+.container-traceability .tr-fold > summary::-webkit-details-marker { display: none; }
+.container-traceability .tr-fold > summary:hover { background: var(--lilac); }
+.container-traceability .tr-fold > summary:focus-visible { outline: 3px solid var(--ring); outline-offset: -3px; }
+.container-traceability .tr-fold[open] > summary { border-bottom: 1px solid var(--c-line); }
+.container-traceability .tr-fold-title,
+.container-traceability .tr-fold-side { display: flex; align-items: center; gap: 10px; }
+.container-traceability .tr-fold-title i { color: var(--lav); font-size: 13px; }
+.container-traceability .tr-fold-title small { color: var(--c-ink-faint); font-weight: 600; }
+.container-traceability .tr-chevron { color: var(--c-ink-faint); font-size: 12px; transition: transform .2s; }
+.container-traceability .tr-fold[open] .tr-chevron { transform: rotate(180deg); color: var(--lav); }
+.container-traceability .tr-fold-body { min-width: 0; max-width: 100%; padding: 20px; }
+
+.container-traceability .tr-sub-title { margin: 0 0 12px; font-size: 13.5px; font-weight: 600; }
+.container-traceability .tr-sub-title i { margin-right: 6px; color: var(--lav); }
+.container-traceability .tr-location { margin-bottom: 22px; }
+.container-traceability .tr-location:last-child { margin-bottom: 0; }
+
+/* ---------- Tabel (teks rata kiri; matriks Suhu & Metal rata tengah) ---------- */
+.container-traceability .table-wrapper {
+    width: 100%; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch;
+    border: 1px solid var(--c-line); border-radius: var(--r-md);
+}
+.container-traceability .data-table { width: 100%; min-width: max-content; border-collapse: collapse; font-size: 13.5px; }
+.container-traceability .data-table th,
+.container-traceability .data-table td {
+    padding: 13px 18px; line-height: 1.5; text-align: left; vertical-align: middle;
+    border-bottom: 1px solid #F1ECF9; border-right: 0;
+}
+.container-traceability .data-table th {
+    background: var(--lilac); color: var(--lav-dark); border-bottom: 1px solid var(--lilac-2);
+    font-size: 12.5px; font-weight: 700; white-space: nowrap;
+}
+.container-traceability .data-table th small { display: block; margin-top: 2px; color: var(--lav); font-size: 11px; font-weight: 600; }
+.container-traceability .data-table td { color: var(--c-ink); }
+.container-traceability .data-table tbody tr:last-child td { border-bottom: 0; }
+.container-traceability .data-table tbody tr:nth-child(even) { background: var(--c-bg); }
+.container-traceability .data-table tbody tr:hover { background: var(--lilac-3); }
+
+.container-traceability .temperature-table th,
+.container-traceability .temperature-table td,
+.container-traceability .metal-table th,
+.container-traceability .metal-table td { text-align: center; }
+.container-traceability .temperature-table .temperature-time { background: var(--lilac-3); font-weight: 700; }
+
+.container-traceability .tr-ok { color: var(--c-success); font-weight: 700; }
+.container-traceability .tr-bad { color: var(--c-danger); font-weight: 700; }
+
+/* ---------- Filter suhu ---------- */
+.container-traceability .temperature-filter {
+    margin-bottom: 16px; padding: 14px 16px;
+    background: var(--c-bg); border: 1px solid var(--c-line); border-radius: var(--r-md);
+}
+.container-traceability .temperature-filter-group { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 14px; }
+.container-traceability .temperature-filter-item { flex: 1; min-width: 150px; }
+.container-traceability .temperature-filter-item label { display: block; margin-bottom: 6px; color: var(--c-ink-soft); font-size: 12.5px; font-weight: 600; }
+.container-traceability .temperature-filter-item .form-control,
+.container-traceability .temperature-filter-button .btn { height: 38px; font-size: 13px; }
+.container-traceability .temperature-filter-button .btn { width: 44px; padding: 0; }
+
+/* ---------- DataTables ---------- */
+#traceabilityTable { width: 100% !important; table-layout: fixed; border: 0; }
+#traceabilityTable > thead { display: none; }
+#traceabilityTable > tbody > tr { background: transparent !important; }
+#traceabilityTable > tbody > tr > td {
+    min-width: 0; max-width: 100%; padding: 0 !important; overflow-x: auto;
+    vertical-align: top; text-align: left;
+    border: 0 !important; background: transparent !important;
+    -webkit-overflow-scrolling: touch;
+}
+
+.container-traceability .dataTables_wrapper { width: 100%; margin: 0; padding: 0; }
+.container-traceability .tr-head,
+.container-traceability .tr-toolbar,
+.container-traceability .tr-footer {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px;
+}
+.container-traceability .tr-head-title { color: var(--c-ink); font-size: 20px; font-weight: 700; }
+.container-traceability .tr-head { margin: 0 0 14px; }
+.container-traceability .tr-toolbar {
+    margin: 0; padding: 14px 0 0;
+    border-top: 1px solid var(--c-line);
+}
+.container-traceability .tr-footer {
+    margin: 0; padding: 14px 0 0;
+    border-top: 1px solid var(--c-line);
+}
+
+.container-traceability .tr-head .dataTables_paginate,
+.container-traceability .tr-toolbar .dataTables_length,
+.container-traceability .tr-toolbar .dataTables_filter,
+.container-traceability .tr-footer .dataTables_info,
+.container-traceability .tr-footer .dataTables_paginate {
+    float: none !important; margin: 0 !important; padding: 0 !important; text-align: left !important;
+}
+.container-traceability .tr-head .dataTables_paginate { text-align: right !important; }
+
+.container-traceability .tr-toolbar label {
+    display: flex; align-items: center; gap: 8px; margin: 0;
+    color: var(--c-ink-soft); font-size: 13px; font-weight: 600;
+}
+.container-traceability .tr-toolbar input,
+.container-traceability .tr-toolbar select {
+    height: 36px; margin: 0 !important; padding: 0 10px;
+    background: #fff; border: 1.5px solid var(--border); border-radius: var(--r-sm);
+}
+.container-traceability .tr-toolbar .dataTables_filter input { min-width: 240px; }
+.container-traceability .dataTables_wrapper .dataTables_info { color: var(--c-ink-soft); font-size: 13px; }
+
+.container-traceability .tr-panel {
+    padding: 16px 20px 20px;
+    background: var(--c-card); border: 1px solid var(--c-line);
+    border-radius: var(--r-lg); box-shadow: var(--sh-sm);
+}
+.container-traceability .tr-panel table#traceabilityTable { margin: var(--space) 0 !important; }
+
+/* ---------- Pagination (kecil, tanpa kotak ganda) ---------- */
+.container-traceability .dataTables_paginate .pagination { display: flex; gap: 4px; margin: 0; padding: 0; }
+.container-traceability .dataTables_paginate li.paginate_button,
+.container-traceability .dataTables_paginate .page-item {
+    margin: 0 !important; padding: 0 !important;
+    background: none !important; border: 0 !important; box-shadow: none !important;
+}
+.container-traceability .dataTables_paginate .page-link,
+.container-traceability .dataTables_paginate a.paginate_button {
+    min-width: 32px; height: 32px; margin: 0 2px !important; padding: 0 10px !important;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: #fff !important; border: 1px solid var(--c-line) !important; border-radius: var(--r-sm) !important;
+    box-shadow: none !important; outline: none;
+    color: var(--lav-dark) !important; font-size: 12.5px; font-weight: 600; line-height: 1;
+}
+.container-traceability .dataTables_paginate .page-link:hover,
+.container-traceability .dataTables_paginate a.paginate_button:hover {
+    background: var(--lilac) !important; border-color: var(--lav-2) !important;
+}
+.container-traceability .dataTables_paginate .page-item.active .page-link,
+.container-traceability .dataTables_paginate a.paginate_button.current,
+.container-traceability .dataTables_paginate a.paginate_button.current:hover {
+    background: var(--lav) !important; border-color: var(--lav) !important; color: #fff !important;
+}
+.container-traceability .dataTables_paginate .page-item.disabled .page-link,
+.container-traceability .dataTables_paginate a.paginate_button.disabled { opacity: .4; pointer-events: none; }
+
+/* ---------- Responsif (urut dari besar ke kecil) ---------- */
+@media (max-width: 1000px) {
+    .container-traceability .search-grid { grid-template-columns: 1fr; }
+    .container-traceability .tr-actions .btn { flex: 1; }
+    .container-traceability .tr-toolbar .dataTables_filter,
+    .container-traceability .tr-toolbar .dataTables_filter label { width: 100%; }
+    .container-traceability .tr-toolbar .dataTables_filter input { min-width: 0; width: 100%; }
+}
+@media (max-width: 900px) {
+    .container.container-traceability { padding: 15px; }
+    .container-traceability .detail-grid { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 600px) {
+    .container.container-traceability { padding: 12px; }
+    .container-traceability .page-title { font-size: 22px; }
+    .container-traceability .search-card { padding: 20px; }
+    .container-traceability .detail-grid { grid-template-columns: 1fr; }
+    .container-traceability .trace-header { flex-direction: column; padding: 18px; }
+    .container-traceability .trace-body,
+    .container-traceability .tr-section-body { padding: 16px; }
+    .container-traceability .temperature-filter-group { flex-direction: column; align-items: stretch; }
+    .container-traceability .temperature-filter-button .btn { width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .container-traceability * { transition: none !important; }
+}

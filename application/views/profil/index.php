@@ -1,7 +1,8 @@
 <div class="container-fluid">
-    <?php if($this->session->flashdata('success_msg')): ?>
+    <?php if ($this->session->flashdata('success_msg')): ?>
         <div class="alert alert-success alert-dismissible fade show" role="alert">
-            <?= $this->session->flashdata('success_msg') ?>
+            <i class="fa fa-check-circle mr-1"></i>
+            <?= html_escape($this->session->flashdata('success_msg')) ?>
             <button type="button" class="close" data-dismiss="alert" aria-label="Close">
                 <span aria-hidden="true">&times;</span>
             </button>
@@ -9,153 +10,81 @@
     <?php endif; ?>
 
     <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow">
-                <div class="card-body">
-                    <div class="text-center mt-4">
-                        <h1 class="h3 mb-4 text-gray-800">PROFIL PEGAWAI</h1>
+        <div class="col-lg-6 col-md-8">
+            <div class="card profile-card shadow border-0">
+
+                <!-- Banner -->
+                <div class="profile-cover"></div>
+
+                <div class="card-body pt-0">
+                    <!-- Foto -->
+                    <div class="profile-pic-wrapper mx-auto">
+                        <?php if (!empty($pegawai->foto) && file_exists(FCPATH . 'uploads/foto/' . $pegawai->foto)): ?>
+                        <img src="<?= base_url('uploads/foto/' . $pegawai->foto); ?>" alt="Foto Profil">
+                    <?php else: ?>
+                        <div class="default-user-icon">
+                            <i class="fa fa-user"></i>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- Nama & username -->
+                <div class="text-center mt-3 mb-4"> 
+                    <h4 class="profile-name mb-1"><?= html_escape($pegawai->nama) ?></h4>
+                    <span class="badge badge-pill badge-primary px-3 py-2">
+                        <i class="fa fa-at mr-1"></i><?= html_escape($pegawai->username) ?>
+                    </span>
+                </div>
+
+                <!-- Informasi -->
+                <div class="section-title">Informasi Pegawai</div>
+                <div class="profile-info">
+                    <div class="info-item">
+                        <div class="info-icon"><i class="fa fa-envelope"></i></div>
+                        <div class="info-text">
+                            <div class="info-label">Email</div>
+                            <div class="info-value"><?= html_escape($pegawai->email ?: '-') ?></div>
+                        </div>
                     </div>
-                    <form action="<?= base_url('profil/update'); ?>" method="post" enctype="multipart/form-data">
-                        <h5 class="text-muted">Informasi Anda</h5>
-                        <div class="form-row">
-                            <div class="form-group col-md-6">
-                                <label>Plant</label>
-                                <input type="text" class="form-control" value="<?= $pegawai->nama_plant ?>" readonly>
-                            </div>
-                            <div class="form-group col-md-6">
-                                <label>Departemen</label>
-                                <input type="text" class="form-control" value="<?= $pegawai->nama_departemen ?>" readonly>
-                            </div>
-                        </div>
-                        <hr>
-                        <h5 class="text-muted">Update Infromasi Anda</h5>
 
-                        <div class="form-group">
-                            <div class="form-group">
-                                <label>Foto Profil</label>
-                                <div class="profile-pic-wrapper">
-                                    <?php if (!empty($pegawai->foto) && file_exists(FCPATH . 'uploads/foto/' . $pegawai->foto)): ?>
-                                    <img id="preview-image" 
-                                    src="<?= base_url('uploads/foto/' . $pegawai->foto); ?>" 
-                                    alt="Foto Profil">
-                                <?php else: ?>
-                                    <div id="preview-image" class="default-user-icon">
-                                        <i class="fa fa-user"></i>
-                                    </div>
-                                <?php endif; ?>
+                    <div class="info-item">
+                        <div class="info-icon"><i class="fa fa-building"></i></div>
+                        <div class="info-text">
+                            <div class="info-label">Plant</div>
+                            <div class="info-value"><?= html_escape($pegawai->nama_plant ?: '-') ?></div>
+                        </div>
+                    </div>
 
-                                <label class="edit-btn" title="Ganti Foto">
-                                    <i class="fa fa-camera"></i>
-                                    <input type="file" name="foto" accept="image/*" onchange="previewFoto(this)">
-                                </label>
-                            </div>
+                    <div class="info-item">
+                        <div class="info-icon"><i class="fa fa-sitemap"></i></div>
+                        <div class="info-text">
+                            <div class="info-label">Departemen</div>
+                            <div class="info-value"><?= html_escape($pegawai->nama_departemen ?: '-') ?></div>
                         </div>
-
-                        <div class="form-group">
-                            <label>Nama</label>
-                            <input type="text" name="nama" class="form-control <?= form_error('nama') ? 'is-invalid' : '' ?>" value="<?= set_value('nama', $pegawai->nama) ?>" required>
-                            <div class="invalid-feedback"><?= form_error('nama') ?></div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Email</label>
-                            <input type="email" name="email" class="form-control <?= form_error('email') ? 'is-invalid' : '' ?>" value="<?= set_value('email', $pegawai->email) ?>" required>
-                            <div class="invalid-feedback"><?= form_error('email') ?></div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Username</label>
-                            <input type="text" name="username" class="form-control <?= form_error('username') ? 'is-invalid' : '' ?>" value="<?= set_value('username', $pegawai->username); ?>" required>
-                            <div class="invalid-feedback"><?= form_error('username') ?></div>
-                        </div>
-                        <div class="form-group">
-                            <label>Password (kosongkan jika tidak diubah)</label>
-                            <div class="input-group">
-                                <input type="password" name="password" class="form-control" id="passwordInput">
-                                <div class="input-group-append">
-                                    <button class="btn btn-outline-secondary toggle-password" type="button" data-target="passwordInput">
-                                        <i class="fas fa-eye"></i>
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <label>Konfirmasi Password</label>
-                            <input type="password" name="confirm_password" class="form-control <?= form_error('confirm_password') ? 'is-invalid' : '' ?>">
-                            <div class="invalid-feedback">
-                                <?= form_error('confirm_password') ?>
-                            </div>
-                        </div>
-
-                        <div class="text-right">
-                            <button type="submit" class="btn btn-primary">
-                                <i class="fas fa-save"></i> Simpan Perubahan
-                            </button>
-                        </div>
-                    </form>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 </div>
 </div>
-</div>
-<script>
-    document.querySelectorAll('.toggle-password').forEach(button => {
-        button.addEventListener('click', function () {
-            const targetId = this.getAttribute('data-target');
-            const input = document.getElementById(targetId);
-            const icon = this.querySelector('i');
-
-            if (input.type === 'password') {
-                input.type = 'text';
-                icon.classList.remove('fa-eye');
-                icon.classList.add('fa-eye-slash');
-            } else {
-                input.type = 'password';
-                icon.classList.remove('fa-eye-slash');
-                icon.classList.add('fa-eye');
-            }
-        });
-    });
-</script>
-<script>
-    function previewFoto(input) {
-        const file = input.files[0];
-        const reader = new FileReader();
-
-        reader.onload = function (e) {
-            const preview = document.getElementById('preview-image');
-
-            if (preview.tagName.toLowerCase() === 'img') {
-                preview.src = e.target.result;
-            } else {
-                const newImg = document.createElement('img');
-                newImg.id = 'preview-image';
-                newImg.src = e.target.result;
-                newImg.style.width = '120px';
-                newImg.style.height = '120px';
-                newImg.style.borderRadius = '50%';
-                newImg.style.objectFit = 'cover';
-                newImg.style.border = '3px solid #ccc';
-
-                preview.parentNode.replaceChild(newImg, preview);
-            }
-        }
-
-        if (file) {
-            reader.readAsDataURL(file);
-        }
-    }
-</script>
 
 <style>
+    .profile-card { 
+        border-radius: 16px;
+        overflow: hidden;
+    }
+
+    .profile-cover {
+        height: 110px;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    }
+
     .profile-pic-wrapper {
-        position: relative;
         width: 120px;
         height: 120px;
-        margin-bottom: 10px;
+        margin-top: -60px;
+        position: relative;
     }
 
     .profile-pic-wrapper img,
@@ -164,7 +93,9 @@
         height: 120px;
         border-radius: 50%;
         object-fit: cover;
-        border: 3px solid #ccc;
+        border: 4px solid #fff;
+        box-shadow: 0 4px 12px rgba(0, 0, 0, .15);
+        background: #fff;
     }
 
     .default-user-icon {
@@ -172,24 +103,73 @@
         display: flex;
         align-items: center;
         justify-content: center;
-        font-size: 40px;
+        font-size: 48px;
         color: #aaa;
     }
 
-    .edit-btn {
-        position: absolute;
-        bottom: 0;
-        right: 0;
-        background-color: #007bff;
-        color: white;
-        border-radius: 50%;
-        padding: 6px;
-        cursor: pointer;
-        font-size: 14px;
-        border: 2px solid white;
+    .profile-name {
+        font-weight: 700;
+        color: #3a3b45;
     }
 
-    .edit-btn input[type="file"] {
-        display: none;
+    .section-title {
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: .08em;
+        text-transform: uppercase;
+        color: #858796;
+        margin-bottom: 8px;
+    }
+
+    .profile-info {
+        border: 1px solid #e3e6f0;
+        border-radius: 12px;
+        overflow: hidden;
+    }
+
+    .info-item {
+        display: flex;
+        align-items: center;
+        padding: 14px 16px;
+        border-bottom: 1px solid #e3e6f0;
+        transition: background .2s;
+    }
+
+    .info-item:last-child {
+        border-bottom: none;
+    }
+
+    .info-item:hover {
+        background: #f8f9fc;
+    }
+
+    .info-icon {
+        flex: 0 0 40px;
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: #eaecf4;
+        color: #4e73df;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-right: 14px;
+    }
+
+    .info-text {
+        min-width: 0;
+    }
+
+    .info-label {
+        font-size: 12px;
+        color: #858796;
+        margin-bottom: 2px;
+    }
+
+    .info-value {
+        font-size: 15px;
+        color: #3a3b45;
+        font-weight: 600;
+        word-break: break-word;
     }
 </style>

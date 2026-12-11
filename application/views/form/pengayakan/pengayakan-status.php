@@ -1,17 +1,21 @@
+
 <div class="container-fluid">
     <!-- Page Heading -->
-    <h1 class="h3 mb-3 text-gray-800 font-weight-bold text-center">Detail Pemeriksaan Pengayakan</h1>
+    <h1 class="h3 mb-3 text-gray-800 font-weight-bold text-center">
+        Detail Pemeriksaan Pengayakan
+    </h1>
 
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a class="text-white" href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] . '?search=' . urlencode($this->input->get('search')) : base_url('pengayakan'); ?>">
+                <a class="text-white" href="<?= base_url('pengayakan'); ?>">
                     <i class="fas fa-arrow-left"></i> Daftar Pemeriksaan Pengayakan
                 </a>
             </li>
         </ol>
     </nav>
 
+    <!-- Detail Pemeriksaan -->
     <div class="card shadow mb-4">
         <div class="card-body">
             <div class="table-responsive">
@@ -19,13 +23,19 @@
                 <table class="table table-bordered" cellspacing="0">
                     <thead class="text-center">
                         <tr>
-                            <th colspan="7" class="text-center font-weight-bold">PEMERIKSAAN PENGAYAKAN</th>
+                            <th colspan="7" class="text-center font-weight-bold">
+                                PEMERIKSAAN PENGAYAKAN
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr>
-                            <td colspan="2"><b>Tanggal:</b> <?= $datetime->format('d-m-Y'); ?></td>
-                            <td><b>Shift:</b> <?= $pengayakan->shift; ?></td>
+                            <td colspan="2">
+                                <b>Tanggal:</b> <?= $datetime->format('d-m-Y'); ?>
+                            </td>
+                            <td>
+                                <b>Shift:</b> <?= $pengayakan->shift; ?>
+                            </td>
                             <td colspan="4"></td>
                         </tr>
                         <tr class="bg-light text-center">
@@ -67,7 +77,9 @@
                         </tr>
                         <tr class="bg-light">
                             <td><b>Catatan</b></td>
-                            <td colspan="6"><?= !empty($pengayakan->catatan) ? $pengayakan->catatan : 'Tidak ada'; ?></td>
+                            <td colspan="6">
+                                <?= !empty($pengayakan->catatan) ? $pengayakan->catatan : 'Tidak ada'; ?>
+                            </td>
                         </tr>
                         <tr class="table-primary text-center">
                             <th colspan="7">VERIFIKASI</th>
@@ -78,7 +90,9 @@
                         </tr>
                         <tr>
                             <td><b>Produksi</b></td>
-                            <td colspan="6"><?= !empty($pengayakan->nama_produksi) ? $pengayakan->nama_produksi : 'Belum dikoreksi'; ?></td>
+                            <td colspan="6">
+                                <?= !empty($pengayakan->nama_produksi) ? $pengayakan->nama_produksi : 'Belum dikoreksi'; ?>
+                            </td>
                         </tr>
                     </tbody>
                 </table>
@@ -89,16 +103,20 @@
     <!-- Form Verifikasi -->
     <div class="card shadow mb-4">
         <div class="card-body">
-            <form class="user" method="post" action="<?= base_url('pengayakan/status/'.$pengayakan->uuid); ?>">
+            <form class="user" method="post" action="<?= base_url('pengayakan/status/' . $pengayakan->uuid); ?>">
                 <div class="form-group row">
                     <div class="col-sm-6">
                         <label class="form-label font-weight-bold">Status</label>
-                        <select class="form-control <?= form_error('status_spv') ? 'invalid' : '' ?>" name="status_spv">
-                            <option value="1" <?= set_select('status_spv', '1'); ?> <?= $pengayakan->status_spv == 1 ? 'selected' : ''; ?>>Verified</option>
-                            <option value="2" <?= set_select('status_spv', '2'); ?> <?= $pengayakan->status_spv == 2 ? 'selected' : ''; ?>>Revision</option>
+                        <select class="form-control <?= form_error('status_spv') ? 'invalid' : ''; ?>" name="status_spv">
+                            <option value="1" <?= set_select('status_spv', '1'); ?><?= $pengayakan->status_spv == 1 ? 'selected' : ''; ?>>
+                                Verified
+                            </option>
+                            <option value="2" <?= set_select('status_spv', '2'); ?><?= $pengayakan->status_spv == 2 ? 'selected' : ''; ?>>
+                                Revision
+                            </option>
                         </select>
                         <div class="invalid-feedback <?= !empty(form_error('status_spv')) ? 'd-block' : ''; ?>">
-                            <?= form_error('status_spv') ?>
+                            <?= form_error('status_spv'); ?>
                         </div>
                     </div>
                 </div>
@@ -107,16 +125,16 @@
                         <label class="form-label font-weight-bold">Catatan Revisi</label>
                         <textarea class="form-control" name="catatan_spv"><?= $pengayakan->catatan_spv; ?></textarea>
                         <div class="invalid-feedback <?= !empty(form_error('catatan_spv')) ? 'd-block' : ''; ?>">
-                            <?= form_error('catatan_spv') ?>
+                            <?= form_error('catatan_spv'); ?>
                         </div>
                     </div>
                 </div>
                 <div class="row">
                     <div class="col">
-                        <button type="submit" class="btn btn-success mr-2">
+                        <button type="submit" class="btn btn-success">
                             <i class="fa fa-save"></i> Simpan
                         </button>
-                        <a href="<?= base_url('pengayakan/verifikasi') ?>" class="btn btn-danger">
+                        <a href="<?= base_url('pengayakan'); ?>" class="btn btn-danger">
                             <i class="fa fa-times"></i> Batal
                         </a>
                     </div>
@@ -125,44 +143,3 @@
         </div>
     </div>
 </div>
-</div>
-
-<!-- CSS -->
-<style>
-    .breadcrumb {
-        background-color: #2E86C1;
-        padding: 8px 16px;
-        border-radius: 0.25rem;
-    }
-
-    .breadcrumb .breadcrumb-item a {
-        color: #fff;
-        font-weight: 500;
-    }
-
-    .breadcrumb .breadcrumb-item a:hover {
-        text-decoration: underline;
-    }
-
-    .table {
-        width: 100%;
-        font-size: 15px;
-    }
-
-    .table td, .table th {
-        padding: 10px 12px;
-        vertical-align: middle;
-        word-break: break-word;
-    }
-
-    @media (max-width: 768px) {
-        .table td, .table th {
-            font-size: 14px;
-            padding: 8px;
-        }
-
-        h1.h3 {
-            font-size: 20px;
-        }
-    }
-</style>

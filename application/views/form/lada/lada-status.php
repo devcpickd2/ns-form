@@ -1,12 +1,14 @@
-<div class="container-fluid">
-    <!-- Heading -->
-    <h1 class="h3 mb-2 text-gray-800">Detail Pemeriksaan Giling Lada</h1>
 
-    <!-- Breadcrumb -->
+<div class="container-fluid">
+    <!-- Page Heading -->
+    <h1 class="h3 mb-3 text-gray-800 font-weight-bold text-center">
+        Detail Pemeriksaan Giling Lada
+    </h1>
+
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a class="text-white" href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] . '?search=' . urlencode($this->input->get('search')) : base_url('lada'); ?>">
+                <a class="text-white" href="<?= base_url('lada'); ?>">
                     <i class="fas fa-arrow-left"></i> Daftar Pemeriksaan Giling Lada
                 </a>
             </li>
@@ -42,7 +44,7 @@
                             <td><b>Hasil Giling</b></td>
                             <td colspan="6"><?= $lada->hasil_giling; ?></td>
                         </tr>
-                        <tr>
+                        <tr> 
                             <td><b>Kadar Air (STD 9 - 12 %)</b></td>
                             <td colspan="6"><?= $lada->kadar_air; ?> %</td>
                         </tr>
@@ -97,7 +99,7 @@
                         <button type="submit" class="btn btn-success">
                             <i class="fa fa-save"></i> Simpan
                         </button>
-                        <a href="<?= base_url('lada/verifikasi'); ?>" class="btn btn-danger">
+                        <a href="<?= base_url('lada'); ?>" class="btn btn-danger">
                             <i class="fa fa-times"></i> Batal
                         </a>
                     </div>
@@ -106,26 +108,3 @@
         </div>
     </div>
 </div>
-</div>
-
-<!-- CSS -->
-<style>
-    .breadcrumb {
-        background-color: #2E86C1;
-    }
-
-    .breadcrumb a {
-        color: #fff;
-        text-decoration: none;
-    }
-
-    .table th,
-    .table td {
-        vertical-align: middle !important;
-        font-size: 15px;
-    }
-
-    .table td {
-        white-space: normal;
-    }
-</style>

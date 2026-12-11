@@ -1,7 +1,4 @@
 <div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-2 text-gray-800">Daftar Kontaminasi Benda Asing</h1>
-    </div>
 
     <?php if($this->session->flashdata('success_msg')): ?>
         <div class="alert alert-success text-center">
@@ -13,85 +10,115 @@
 
     <?php if($this->session->flashdata('error_msg')): ?>
         <div class="alert alert-danger text-center">
-            <i class="fas fa-check"></i>
+            <i class="fas fa-times"></i>
             <?= $this->session->flashdata('error_msg') ?>
         </div>
         <br>
-    <?php endif ?> 
+    <?php endif ?>
 
     <div class="card shadow mb-4">
         <div class="card-body">
-            <form action="<?= base_url('kontaminasi/cetak') ?>" method="post" id="form_cetak_pdf">
-                <div class="table-responsive">
-                    <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
-                        <thead>
-                            <tr>
-                                <th width="20px" class="text-center">No</th>
-                                <th>Tanggal</th>
-                                <th>Jenis Kontaminasi</th>
-                                <th>Produk</th>
-                                <th>Kode Produksi</th>
-                                <th>Last Updated</th>
-                                <th>Last Verified</th>
-                                <th>SPV</th>
-                                <th class="text-center">Action</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <?php 
-                            $no = 1;
-                            foreach($kontaminasi as $val) {
-                                $datetime = new datetime($val->date);
-                                $datetime = $datetime->format('d-m-Y');
-                                ?>
-                                <tr>
-                                    <td class="text-center"><?= $no; ?></td>
-                                    <td><?= $datetime; ?></td>
-                                    <td><?= $val->jenis_kontaminasi; ?></td>
-                                    <td><?= $val->nama_produk; ?></td>
-                                    <td><?= $val->kode_produksi; ?></td>
-                                    <td><?= date('H:i - d m Y', strtotime($val->modified_at)); ?></td>
-                                    <td><?= date('H:i - d m Y', strtotime($val->tgl_update_spv)); ?></td>
-                                    <td class="text-center">
-                                        <?php
-                                        if ($val->status_spv == 0) {
-                                            echo '<span style="color: #99a3a4; font-weight: bold;">Created</span>';
-                                        } elseif ($val->status_spv == 1) {
-                                            echo '<span style="color: #28b463; font-weight: bold;">Verified</span>';
-                                        } elseif ($val->status_spv == 2) {
-                                            echo '<span style="color: red; font-weight: bold;">Revision</span>';
-                                        }
-                                        ?>
-                                    </td>
-                                    <td class="text-center">
-                                        <a href="<?= base_url('kontaminasi/status/'.$val->uuid);?>" class="btn btn-warning btn-icon-split">
-                                            <span class="text">Verifikasi</span>
-                                        </a>
-                                    </td>
-                                </tr>
-                                <?php 
-                                $no++;
-                            }
-                            ?>
-                        </tbody> 
-                    </table>
-                </div>
-                <div class="mt-4">
-                    <label class="font-weight-bold">Pilih tanggal:</label>
-                    <div class="form-inline">
-                        <input type="date" name="tanggal" class="form-control mr-2" required>
-                        <button type="submit" class="btn btn-success">
-                            <i class="fas fa-print"></i> Cetak PDF
-                        </button>
-                    </div>
-                </div>
-            </form>
+            <div class="d-sm-flex align-items-center justify-content-between mb-4">
+                <h1 class="h3 mb-2 text-gray-800">
+                    Kontaminasi Benda Asing
+                </h1>
+                <?php if ($this->session->userdata('tipe_user') != 1): ?>
+                    <a href="<?= base_url('kontaminasi/audit') ?>" class="btn btn-audit btn-sm" title="Audit Mode">
+                     <i class="fas fa-user-shield btn-audit__icon"></i>
+                     Audit
+                 </a>
+             <?php endif; ?>
+         </div>
+         <hr>
+         <div class="table-responsive">
+            <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th class="text-center">No</th>
+                        <th class="text-center">Tanggal</th>
+                        <th class="text-center">Jenis Kontaminasi</th>
+                        <th class="text-center">Produk</th>
+                        <th class="text-center">Kode Produksi</th>
+                        <th class="text-center">Last Updated</th>
+                        <th class="text-center">SPV</th>
+                        <?php if ($this->session->userdata('tipe_user') != 1): ?>
+                            <th class="text-center">Action</th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- data SSR -->
+                </tbody>
+            </table>
         </div>
+        <hr>
+        <form action="<?= base_url('kontaminasi/cetak') ?>" method="post" id="form_cetak_pdf">
+            <div class="mt-4">
+                <label class="font-weight-bold">
+                    Pilih tanggal:
+                </label>
+                <div class="form-inline">
+                    <input type="date" name="tanggal" class="form-control mr-2" required>
+                    <button type="submit" class="btn btn-danger mr-2">
+                        <i class="fas fa-file-pdf"></i>
+                    </button>
+                </div>
+            </div>
+        </form>
     </div>
 </div>
 </div>
-<style> 
+
+<style>
     th {
         background-color: #f8f9fc;
     }
 </style>
+
+<script>
+    $(document).ready(function () {
+        var table = $('#dataTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ordering: false,
+            autoWidth: false,
+            order: [],
+            ajax: {
+                url: '<?= base_url('kontaminasi/verifikasi') ?>',
+                type: 'POST',
+                data: function (d) {
+                    d.tanggal = $('#filterTanggal').val() || '';
+                },
+                error: function (xhr, error, thrown) {
+                    console.log('AJAX ERROR');
+                    console.log(xhr.status);
+                    console.log(xhr.responseText);
+                    console.log(error);
+                    console.log(thrown);
+                }
+            },
+            columnDefs: [
+                {
+                    targets: '_all',
+                    orderable: false
+                },
+                {
+                    targets: '_all',
+                    className: 'text-center align-middle'
+                }
+            ],
+
+            dom:
+            '<"row"<"col-sm-6"l><"col-sm-6 text-right"f>>' +
+            '<"row"<"col-sm-12"tr>>' +
+            '<"row"<"col-sm-5"i><"col-sm-7"p>>'
+        });
+        $('.dataTables_filter').prepend(
+            '<label class="mb-0 mr-2">Date</label>' +
+            '<input type="date" id="filterTanggal" class="form-control mr-2" style="width:180px; display:inline-block;">'
+        );
+        $('#filterTanggal').on('change', function () {
+            table.ajax.reload(null, false);
+        });
+    });
+</script>

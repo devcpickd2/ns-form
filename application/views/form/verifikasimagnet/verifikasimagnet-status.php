@@ -1,19 +1,16 @@
 <div class="container-fluid">
-    <!-- Page Heading -->
     <h1 class="h3 mb-3 text-gray-800 font-weight-bold text-center">Detail Verifikasi Magnet Trap</h1>
 
-    <!-- Breadcrumb -->
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a class="text-white" href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] . '?search=' . urlencode($this->input->get('search')) : base_url('verifikasimagnet-verifikasi'); ?>">
+                <a class="text-white" href="<?= base_url('verifikasimagnet'); ?>">
                     <i class="fas fa-arrow-left"></i> Daftar Verifikasi Magnet Trap
                 </a>
             </li>
         </ol>
     </nav>
 
-    <!-- Tabel Detail -->
     <div class="card shadow mb-4">
         <div class="card-body">
             <div class="table-responsive">
@@ -65,12 +62,11 @@
                             <td colspan="6"><?= $verifikasimagnet->nama_produksi; ?></td>
                         </tr>
                     </tbody>
-                </table>    
+                </table>
             </div>
         </div>
     </div>
 
-    <!-- Form Verifikasi Supervisor -->
     <div class="card shadow mb-4">
         <div class="card-body">
             <form method="post" action="<?= base_url('verifikasimagnet/status/'.$verifikasimagnet->uuid); ?>">
@@ -102,7 +98,7 @@
                         <button type="submit" class="btn btn-success mr-2">
                             <i class="fa fa-save"></i> Simpan
                         </button>
-                        <a href="<?= base_url('verifikasimagnet/verifikasi'); ?>" class="btn btn-danger">
+                        <a href="<?= base_url('verifikasimagnet'); ?>" class="btn btn-danger">
                             <i class="fa fa-times"></i> Batal
                         </a>
                     </div>
@@ -111,44 +107,3 @@
         </div>
     </div>
 </div>
-</div>
-
-<!-- CSS -->
-<style>
-    .breadcrumb {
-        background-color: #2E86C1;
-        padding: 8px 16px;
-        border-radius: 0.25rem;
-    }
-
-    .breadcrumb .breadcrumb-item a {
-        color: #fff;
-        font-weight: 500;
-    }
-
-    .breadcrumb .breadcrumb-item a:hover {
-        text-decoration: underline;
-    }
-
-    .table {
-        width: 100%;
-        font-size: 15px;
-    }
-
-    .table td, .table th {
-        padding: 10px 12px;
-        vertical-align: middle;
-        word-break: break-word;
-    }
-
-    @media (max-width: 768px) {
-        .table td, .table th {
-            font-size: 14px;
-            padding: 8px;
-        }
-
-        h1.h3 {
-            font-size: 20px;
-        }
-    }
-</style>

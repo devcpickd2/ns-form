@@ -4,11 +4,11 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="<?= base_url('departemen')?>">
+                <a href="<?= base_url('departemen')?>" class="text-white">
                     <i class="fas fa-arrow-left">
                     </i> Daftar Departemen</a>
                 </li>
-                <li class="breadcrumb-item active" aria-current="page">Tambah</li>
+                <li class="breadcrumb-item active text-white" aria-current="page">Tambah</li>
             </ol>
         </nav>
         <div class="card shadow mb-4">
@@ -25,7 +25,7 @@
                     </div>
                     <div class="row">
                         <div class="col">
-                            <button type="submit" class="btn btn-md btn-success mr-2">
+                            <button type="submit" class="btn btn-md btn-success">
                                 <i class="fa fa-save"></i> Simpan
                             </button>
                             <a href="<?= base_url('departemen')?>" class="btn btn-md btn-danger">
@@ -37,10 +37,9 @@
             </div>
         </div>
     </div>
-</div>
 
-<style type="text/css">
-    .breadcrumb{
-        background-color: #2E86C1;
-    }
-</style>
+    <style type="text/css">
+        .breadcrumb{
+            background-color: #2E86C1;
+        }
+    </style>

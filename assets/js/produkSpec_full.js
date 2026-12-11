@@ -1,5 +1,5 @@
 const produkSpec = {
-    "Racik Ayam Goreng": {
+    "Fiesta Bumbu Racik Ayam Goreng": {
         raw: [
             { nama: "GRM (Garam)", kode: "", berat: "29.50" },
             { nama: "GUL (Gula)", kode: "", berat: "4.00" },
@@ -13,7 +13,7 @@ const produkSpec = {
             { nama: "NPRFBRKC", kode: "", berat: "10" }
         ]
     },
-    "Racik Nasi Goreng": {
+    "Fiesta Bumbu Racik Nasi Goreng (Fried Rice)": {
         raw: [
             { nama: "GRM (Garam)", kode: "", berat: "16.00" },
             { nama: "Gula", kode: "", berat: "24.50" },
@@ -28,7 +28,7 @@ const produkSpec = {
             { nama: "NPRFBRNGB", kode: "", berat: "10" }
         ]
     },
-    "HSC Marinated": {
+    "HSC Marinade": {
         raw: [
             { nama: "GRM", kode: "", berat: "68.35" },
             { nama: "PRS A", kode: "", berat: "10.79" },
@@ -41,7 +41,7 @@ const produkSpec = {
             { nama: "NPRHSCMDB", kode: "", berat: "12.16" }
         ]
     },
-    "Chicken Seasoning": {
+    "Chicken Seasoning (CPI)": {
         raw: [
             { nama: "GRM (Garam)", kode: "", berat: "56.452" },
             { nama: "GUL (Gula)", kode: "", berat: "24.2" },
@@ -70,7 +70,7 @@ const produkSpec = {
             { nama: "ABKAS", kode: "", berat: "4.572" }
         ]
     },
-    "Hot Fried Chicken": {
+    "Fiesta Tepung Bumbu Hot Fried Chicken": {
         raw: [
             { nama: "TERIGU KOMPAS/LONCENG", kode: "", berat: "66.08" },
             { nama: "TSN", kode: "", berat: "8.06" },
@@ -87,7 +87,7 @@ const produkSpec = {
             { nama: "NPRTPHF", kode: "", berat: "10.09" }
         ]
     },
-    "Fried Chicken": {
+    "Fiesta Tepung Bumbu Fried Chicken": {
         raw: [
             { nama: "TERIGU KOMPAS/LONCENG", kode: "", berat: "82" },
             { nama: "TAPIOKA TSN", kode: "", berat: "4.2" },
@@ -98,7 +98,7 @@ const produkSpec = {
             { nama: "NPRTPFC", kode: "", berat: "13.06" }
         ]
     },
-    "Bakwan": {
+    "Fiesta Tepung Bumbu Bakwan": {
         raw: [
             { nama: "TERIGU KOMPAS/LONCENG", kode: "", berat: "61.26" },
             { nama: "TEPUNG BERAS", kode: "", berat: "10.00" },
@@ -114,7 +114,7 @@ const produkSpec = {
             { nama: "APRTPBK", kode: "", berat: "9.92" }
         ]
     },
-    "Tempe Renyah": {
+    "Fiesta Tepung Bumbu Tempe": {
         raw: [
             { nama: "TERIGU KOMPAS/LONCENG", kode: "", berat: "53.86" },
             { nama: "TBR", kode: "", berat: "21.54" },
@@ -127,7 +127,7 @@ const produkSpec = {
             { nama: "A/NPRTPTP1", kode: "", berat: "10.32" }
         ]
     },
-    "Serbaguna": {
+    "Fiesta Tepung Bumbu Serbaguna": {
         raw: [
             { nama: "TERIGU KOMPAS/LONCENG", kode: "", berat: "75.86" },
             { nama: "Battercrips (MWC B)", kode: "", berat: "11.38" },
@@ -140,7 +140,7 @@ const produkSpec = {
             { nama: "A/NPRTPSB", kode: "", berat: "8.52" }
         ]
     },
-    "Ayam Kremes": {
+    "Fiesta Tepung Bumbu Kremes": {
         raw: [
             { nama: "TEPUNG SAGU", kode: "", berat: "65.00" },
             { nama: "TEPUNG BERAS", kode: "", berat: "5.00" },
@@ -331,7 +331,7 @@ const produkSpec = {
         { nama: "NPR38M", kode: "", berat: "13" }
         ]
     },
-    "Battermix": {
+    "FP BM (Battermix)": {
         raw: [
         { nama: "TER A (LONCENG)", kode: "", berat: "93.5" },
         { nama: "TSN (TAPIOKA)", kode: "", berat: "47.7" },
@@ -341,7 +341,7 @@ const produkSpec = {
         { nama: "NPRBM", kode: "", berat: "18.8" }
         ]
     },
-    "Bubble Crumb Dry Matter": {
+    "Bubble Crumb Dry Matter (CPI)": {
         raw: [
         { nama: "TBR", kode: "", berat: "65.78" },
         { nama: "COS", kode: "", berat: "65.78" },
@@ -353,7 +353,7 @@ const produkSpec = {
         { nama: "N200BBLC", kode: "", berat: "1.486" }
         ]
     },
-    "CBO Battermix": {
+    "CBO Battermix (CPI)": {
         raw: [
         { nama: "TER A (LONCENG)", kode: "", berat: "58" },
         { nama: "TSN (TAPIOKA)", kode: "", berat: "36.43" }
@@ -363,7 +363,7 @@ const produkSpec = {
         { nama: "NBMCB", kode: "", berat: "6.2" }
         ]
     },
-    "CBO Predust": {
+    "CBO Predust (CPI)": {
         raw: [
         { nama: "TER A (LONCENG)", kode: "", berat: "90.90" },
         { nama: "COS (CORN STARCH)", kode: "", berat: "5.65" }
@@ -373,16 +373,16 @@ const produkSpec = {
         { nama: "PAO B", kode: "", berat: "0.2" }
         ]
     },
-    "FCAN Breader": {
+    "FCAN Breader (AEON)": {
         raw: [
-        { nama: "TERIGU KOMPAS/LONCENG", kode: "", berat: "66.300" },
-        { nama: "MCS A (Batterbind)", kode: "", berat: "12.75" },
-        { nama: "MCS B (Elastigel)", kode: "", berat: "12.75" }
+        { nama: "TERIGU KOMPAS/LONCENG", kode: "", berat: "65.122" },
+        { nama: "MCS A (Batter Bind S)", kode: "", berat: "12.523" },
+        { nama: "MCS B (Crispy Coat)", kode: "", berat: "12.523" }
         ],
         premix: [
-        { nama: "NBFCAN", kode: "", berat: "10.580" },
-        { nama: "ABFCAN", kode: "", berat: "2.626" },
-        { nama: "PAO C", kode: "", berat: "0.272" }
+        { nama: "NBFCAN", kode: "", berat: "7.210" },
+        { nama: "ABFCAN", kode: "", berat: "2.584" },
+        { nama: "PAO B", kode: "", berat: "0.038" }
         ]
     }
 };

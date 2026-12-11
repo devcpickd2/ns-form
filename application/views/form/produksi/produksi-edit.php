@@ -1,256 +1,317 @@
+<?php $is_audit = (int) $produksi->is_audit === 1; ?>
 <div class="container-fluid">
+    <?php if ($is_audit): ?>
+        <div class="audit-banner-container container-fluid px-0">
+            <div class="alert audit-banner mb-3 d-flex align-items-center justify-content-between flex-wrap">
+                <div class="d-flex align-items-center">
+                    <div class="audit-banner-icon rounded-circle bg-white d-flex align-items-center justify-content-center mr-3 shadow-sm">
+                        <i class="fas fa-user-shield"></i>
+                    </div>
+                    <div>
+                        <h5 class="audit-banner-title">
+                            <i class="fas fa-edit mr-1"></i>
+                            MODE EDIT DATA AUDIT
+                        </h5>
+                        <small class="audit-banner-text">
+                            Anda sedang mengedit salinan data khusus untuk keperluan <strong>Audit QC System</strong>. Data operasional utama tidak terpengaruh.
+                        </small>
+                    </div>
+                </div>
+                <div class="mt-2 mt-sm-0">
+                    <span class="badge badge-light audit-banner-badge px-3 py-2 font-weight-bold shadow-sm">
+                        <i class="fas fa-check-double mr-1 text-success"></i>
+                        AUDIT PERSISTENCE ACTIVE
+                    </span>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+
     <!-- Page Heading -->
-    <h1 class="h3 mb-2 text-gray-800">Update Proses Produksi</h1>
+    <h1 class="h3 mb-3 text-gray-800 font-weight-bold text-center">
+        <?= $is_audit ? '' : 'Detail Verifikasi Proses Produksi'; ?>
+    </h1>
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="<?= base_url('produksi')?>">
-                    <i class="fas fa-arrow-left"></i> Daftar Laporan Verifikasi Proses Produksi
+                <a href="<?= base_url($is_audit ? 'produksi/audit' : 'produksi') ?>" class="text-white">
+                    <i class="fas fa-arrow-left"></i>
+                    <?= $is_audit ? 'Daftar Verifikasi Proses Produksi Audit' : 'Daftar Verifikasi Proses Produksi'; ?>
                 </a>
             </li>
-            <li class="breadcrumb-item active" aria-current="page">Edit</li>
+
+            <?php if (!$is_audit): ?>
+                <li class="breadcrumb-item active text-white" aria-current="page">Update</li>
+            <?php endif; ?>
         </ol>
     </nav>
 
-    <div class="card shadow mb-4">
+    <div class="card form-card mb-4">
         <div class="card-body">
-            <form class="user" method="post" action="<?= base_url('produksi/edit/'.$produksi->uuid);?>">
+            <form method="post" action="<?= base_url('produksi/edit/' . $produksi->uuid); ?>" enctype="multipart/form-data">
 
-                <div class="form-group row">
-                    <div class="col-sm-4">
-                        <label class="form-label font-weight-bold">Tanggal</label>
-                        <input type="date" name="date" class="form-control <?= form_error('date') ? 'invalid' : '' ?>" 
-                        value="<?= $produksi->date; ?>">
-                        <div class="invalid-feedback <?= !empty(form_error('date')) ? 'd-block' : '' ; ?>">
-                            <?= form_error('date') ?>
+                <!-- Informasi Produksi -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-calendar-alt"></i> Informasi Produksi</div>
+                    <div class="form-row">
+                        <div class="col-md-6 mb-3">
+                            <label>Tanggal</label>
+                            <input type="date" name="date" class="form-control <?= form_error('date') ? 'is-invalid' : '' ?>" value="<?= set_value('date', $produksi->date); ?>">
+                            <div class="invalid-feedback <?= form_error('date') ? 'd-block' : '' ?>"><?= form_error('date') ?></div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Shift</label>
+                            <select class="form-control <?= form_error('shift') ? 'is-invalid' : '' ?>" name="shift">
+                                <option value="1" <?= set_value('shift', $produksi->shift) == '1' ? 'selected' : '' ?>>Shift 1</option>
+                                <option value="2" <?= set_value('shift', $produksi->shift) == '2' ? 'selected' : '' ?>>Shift 2</option>
+                                <option value="3" <?= set_value('shift', $produksi->shift) == '3' ? 'selected' : '' ?>>Shift 3</option>
+                            </select>
+                            <div class="invalid-feedback <?= form_error('shift') ? 'd-block' : '' ?>"><?= form_error('shift') ?></div>
                         </div>
                     </div>
-                    <div class="col-sm-4">
-                        <label class="form-label font-weight-bold">Shift</label>
-                        <select class="form-control <?= form_error('shift') ? 'invalid' : '' ?>" name="shift">
-                            <option value="1" <?= $produksi->shift == 1?'selected':'';?>>1</option>
-                            <option value="2" <?= $produksi->shift == 2?'selected':'';?>>2</option>
-                            <option value="3" <?= $produksi->shift == 3?'selected':'';?>>3</option>
-                        </select>
-                        <div class="invalid-feedback <?= !empty(form_error('shift')) ? 'd-block' : '' ; ?>">
-                            <?= form_error('shift') ?>
+                    <div class="form-row">
+                        <div class="col-md-6 mb-3">
+                            <label>Nama Produk</label>
+                            <select id="nama-produk" name="nama_produk" class="form-control <?= form_error('nama_produk') ? 'is-invalid' : '' ?>">
+                                <option value="" disabled>Pilih Produk</option>
+                                <?php foreach ($produk as $val): ?>
+                                    <option value="<?= $val->uuid; ?>"
+                                        data-nama="<?= html_escape($val->nama_produk); ?>"
+                                        data-spesifikasi="<?= html_escape($val->spesifikasi ?? '{}'); ?>"
+                                        <?= $produksi->nama_produk == $val->uuid ? 'selected' : ''; ?>>
+                                        <?= html_escape($val->nama_produk); ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="invalid-feedback <?= form_error('nama_produk') ? 'd-block' : '' ?>"><?= form_error('nama_produk') ?></div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Kode Produksi</label>
+                            <input type="text" name="kode_produksi" class="form-control <?= form_error('kode_produksi') ? 'is-invalid' : '' ?>" value="<?= html_escape(set_value('kode_produksi', $produksi->kode_produksi)); ?>">
+                            <div class="invalid-feedback <?= form_error('kode_produksi') ? 'd-block' : '' ?>"><?= form_error('kode_produksi') ?></div>
                         </div>
                     </div>
                 </div>
 
-                <div class="form-group row">
-                    <div class="col-sm-4">
-                        <label class="form-label font-weight-bold">Nama Produk</label>
-                        <select id="nama-produk" name="nama_produk" class="form-control <?= form_error('nama_produk') ? 'invalid' : '' ?>" readonly>
-                            <option disabled>Pilih Produk</option>
-                            <?php foreach($produk as $p): ?>
-                                <option
-                                value="<?= $p->uuid ?>"
-                                <?= ($produksi->nama_produk == $p->uuid) ? 'selected' : '' ?>>
-                                <?= $p->nama_produk ?>
-                            </option>
+                <!-- Raw Material -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-seedling"></i> Raw Material</div>
+                    <div id="form-rawmat-wrapper"></div>
+                </div>
+
+                <!-- Premix -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-flask"></i> Premix</div>
+                    <div id="form-premix-wrapper"></div>
+                </div>
+
+                <!-- Mixing -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-blender"></i> Mixing</div>
+                    <div class="form-row">
+                        <div class="col-md-4 mb-3">
+                            <label>Hasil Mixing</label>
+                            <select name="hasil_mixing" class="form-control <?= form_error('hasil_mixing') ? 'is-invalid' : '' ?>">
+                                <option value="Oke" <?= set_value('hasil_mixing', $produksi->hasil_mixing) == 'Oke' ? 'selected' : '' ?>>Oke</option>
+                                <option value="Tidak Oke" <?= set_value('hasil_mixing', $produksi->hasil_mixing) == 'Tidak Oke' ? 'selected' : '' ?>>Tidak Oke</option>
+                            </select>
+                            <div class="invalid-feedback <?= form_error('hasil_mixing') ? 'd-block' : '' ?>"><?= form_error('hasil_mixing') ?></div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label>Waktu Mulai Mixing</label>
+                            <input type="time" name="waktu_mulai_mixing" class="form-control <?= form_error('waktu_mulai_mixing') ? 'is-invalid' : '' ?>" value="<?= set_value('waktu_mulai_mixing', $produksi->waktu_mulai_mixing); ?>">
+                            <div class="invalid-feedback <?= form_error('waktu_mulai_mixing') ? 'd-block' : '' ?>"><?= form_error('waktu_mulai_mixing') ?></div>
+                        </div>
+                        <div class="col-md-4 mb-3">
+                            <label>Waktu Selesai Mixing</label>
+                            <input type="time" name="waktu_selesai_mixing" class="form-control <?= form_error('waktu_selesai_mixing') ? 'is-invalid' : '' ?>" value="<?= set_value('waktu_selesai_mixing', $produksi->waktu_selesai_mixing); ?>">
+                            <div class="invalid-feedback <?= form_error('waktu_selesai_mixing') ? 'd-block' : '' ?>"><?= form_error('waktu_selesai_mixing') ?></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Sensori -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-eye"></i> Sensori</div>
+                    <div class="form-row">
+                        <?php foreach (['rasa', 'aroma', 'warna', 'tekstur'] as $sens): ?>
+                            <?php $sensValue = set_value('sens_' . $sens, $produksi->{'sens_' . $sens} ?? 'oke'); ?>
+                            <div class="col-md-3 mb-3">
+                                <label><?= ucfirst($sens) ?></label>
+                                <input type="hidden" name="sens_<?= $sens ?>" id="sens-<?= $sens ?>" value="<?= html_escape($sensValue) ?>">
+                                <div class="sensori-buttons">
+                                    <button type="button" class="btn <?= $sensValue == 'oke' ? 'btn-success' : 'btn-outline-success' ?> btn-sensori" data-target="#sens-<?= $sens ?>" data-value="oke">Oke</button>
+                                    <button type="button" class="btn <?= $sensValue == 'tidak' ? 'btn-danger' : 'btn-outline-danger' ?> btn-sensori" data-target="#sens-<?= $sens ?>" data-value="tidak">Tidak</button>
+                                </div>
+                            </div>
                         <?php endforeach; ?>
-                    </select>
-                    <div class="invalid-feedback <?= !empty(form_error('nama_produk')) ? 'd-block' : '' ; ?>">
-                        <?= form_error('nama_produk') ?>
                     </div>
                 </div>
-                <div class="col-sm-4">
-                    <label class="form-label font-weight-bold">Kode Produksi</label>
-                    <input type="text" name="kode_produksi" class="form-control <?= form_error('kode_produksi') ? 'invalid' : '' ?>" 
-                    value="<?= $produksi->kode_produksi; ?>">
-                    <div class="invalid-feedback <?= !empty(form_error('kode_produksi')) ? 'd-block' : '' ; ?>">
-                        <?= form_error('kode_produksi') ?>
-                    </div>
-                </div>
-            </div>
 
-            <label class="form-label font-weight-bold">RAW MATERIAL</label>
-            <div id="form-rawmat-wrapper">
-                <?php if(!empty($produksi->raw_mat)): ?>
-                    <?php foreach($produksi->raw_mat as $i => $rm): ?>
-                        <div class="rawmat-group border p-3 mb-3 rounded bg-light">
-                            <div class="form-group row">
-                                <div class="col-md-3">
-                                    <label>Nama Bahan</label>
-                                    <input type="text" name="raw_nama[]" class="form-control" value="<?= $rm->nama ?>" readonly>
-                                </div>
-                                <div class="col-md-2">
-                                    <label>Kode Bahan</label>
-                                    <input type="text" name="raw_kode[]" class="form-control" value="<?= $rm->kode ?>">
-                                </div>
-                                <div class="col-md-2">
-                                    <label>Berat</label>
-                                    <input type="text" name="raw_berat[]" class="form-control" value="<?= $rm->berat ?>">
-                                </div>
-                                <div class="col-md-3">
-                                    <label>Sensori</label><br>
-                                    <div class="d-flex gap-2">
-                                        <input type="radio" class="btn-check" name="raw_sens[<?= $i ?>]" id="raw-oke-<?= $i ?>" value="oke" <?= $rm->sens == 'oke' ? 'checked' : '' ?>>
-                                        <label class="btn btn-outline-success" for="raw-oke-<?= $i ?>">Oke</label>
+                <?php if ($is_audit): ?>
+                    <?php
+                    $tanggal_packing = (!empty($produksi->date_packing) && $produksi->date_packing != '0000-00-00')
+                    ? date('Y-m-d', strtotime($produksi->date_packing))
+                    : '';
+                    $pukul_packing = (!empty($produksi->pukul_packing) && $produksi->pukul_packing != '00:00:00')
+                    ? date('H:i', strtotime($produksi->pukul_packing))
+                    : '';
+                    ?>
 
-                                        <input type="radio" class="btn-check" name="raw_sens[<?= $i ?>]" id="raw-tidak-<?= $i ?>" value="tidak" <?= $rm->sens == 'tidak' ? 'checked' : '' ?>>
-                                        <label class="btn btn-outline-danger" for="raw-tidak-<?= $i ?>">Tidak</label>
-                                    </div>
-                                </div>
+                    <!-- Informasi Packing -->
+                    <div class="form-section">
+                        <div class="form-section__title"><i class="fas fa-box-open"></i> Informasi Packing</div>
+                        <div class="form-row">
+                            <div class="col-md-4 mb-3">
+                                <label>Tanggal Packing</label>
+                                <input type="date" name="date_packing" class="form-control" value="<?= set_value('date_packing', $tanggal_packing) ?>">
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label>Shift Packing</label>
+                                <select name="shift_packing" class="form-control">
+                                    <option value="">-- Pilih Shift --</option>
+                                    <?php for ($i = 1; $i <= 3; $i++): ?>
+                                        <option value="<?= $i ?>" <?= set_value('shift_packing', $produksi->shift_packing ?? '') == (string) $i ? 'selected' : '' ?>>Shift <?= $i ?></option>
+                                    <?php endfor; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-4 mb-3">
+                                <label>Pukul Packing</label>
+                                <input type="time" name="pukul_packing" class="form-control" value="<?= set_value('pukul_packing', $pukul_packing) ?>">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label>Kondisi Produk</label>
+                                <select name="kondisi_produk" class="form-control">
+                                    <option value="">-- Pilih Kondisi --</option>
+                                    <option value="Oke" <?= set_value('kondisi_produk', $produksi->kondisi_produk ?? '') == 'Oke' ? 'selected' : '' ?>>Oke</option>
+                                    <option value="Tidak Oke" <?= set_value('kondisi_produk', $produksi->kondisi_produk ?? '') == 'Tidak Oke' ? 'selected' : '' ?>>Tidak Oke</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label>Kondisi Seal</label>
+                                <select name="kondisi_seal" class="form-control">
+                                    <option value="">-- Pilih Kondisi --</option>
+                                    <option value="Oke" <?= set_value('kondisi_seal', $produksi->kondisi_seal ?? '') == 'Oke' ? 'selected' : '' ?>>Oke</option>
+                                    <option value="Tidak Oke" <?= set_value('kondisi_seal', $produksi->kondisi_seal ?? '') == 'Tidak Oke' ? 'selected' : '' ?>>Tidak Oke</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label>Jenis Kemasan</label>
+                                <select name="jenis_packing" class="form-control">
+                                    <option value="">-- Pilih Jenis Kemasan --</option>
+                                    <?php foreach (['Per Pack', 'Per Renceng', 'Per Inner Box', 'Per Binded'] as $jenis): ?>
+                                        <option value="<?= $jenis ?>" <?= set_value('jenis_packing', $produksi->jenis_packing ?? '') == $jenis ? 'selected' : '' ?>><?= $jenis ?></option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label>Berat Kemasan (Gram)</label>
+                                <input type="number" step="0.01" name="berat" class="form-control" value="<?= set_value('berat', $produksi->berat ?? '') ?>">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label>Berat Kotor Karton</label>
+                                <input type="number" step="0.01" name="berat_kotor_karton" class="form-control" value="<?= set_value('berat_kotor_karton', $produksi->berat_kotor_karton ?? '') ?>">
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label>Kondisi Seal Karton</label>
+                                <select name="kondisi_seal_karton" class="form-control">
+                                    <option value="">-- Pilih Kondisi --</option>
+                                    <option value="Oke" <?= set_value('kondisi_seal_karton', $produksi->kondisi_seal_karton ?? '') == 'Oke' ? 'selected' : '' ?>>Oke</option>
+                                    <option value="Tidak Oke" <?= set_value('kondisi_seal_karton', $produksi->kondisi_seal_karton ?? '') == 'Tidak Oke' ? 'selected' : '' ?>>Tidak Oke</option>
+                                </select>
+                            </div>
+                            <div class="col-md-6 mb-3">
+                                <label>Labelisasi Karton</label>
+                                <input type="file" name="labelisasi_karton" class="form-control" accept="image/*,application/pdf">
+                                <input type="hidden" name="bukti_lama" value="<?= html_escape($produksi->labelisasi_karton ?? '') ?>">
+                                <?php if (!empty($produksi->labelisasi_karton)): ?>
+                                    <small class="d-block mt-2">
+                                        <a href="<?= base_url('uploads/packing/' . rawurlencode($produksi->labelisasi_karton)) ?>" target="_blank" rel="noopener noreferrer">
+                                            <i class="fas fa-paperclip"></i> Lihat File Sebelumnya
+                                        </a>
+                                    </small>
+                                <?php endif; ?>
                             </div>
                         </div>
-                    <?php endforeach; ?>
+                    </div>
                 <?php endif; ?>
-            </div>
 
-            <label class="form-label font-weight-bold">PREMIX</label>
-            <div id="form-premix-wrapper">
-                <?php if(!empty($produksi->premix)): ?>
-                    <?php foreach($produksi->premix as $i => $pm): ?>
-                        <div class="premix-group border p-3 mb-3 rounded bg-light">
-                            <div class="form-group row">
-                                <div class="col-md-3">
-                                    <label>Nama Premix</label>
-                                    <input type="text" name="premix_nama[]" class="form-control" value="<?= $pm->nama ?>" readonly>
-                                </div>
-                                <div class="col-md-2">
-                                    <label>Kode Premix</label>
-                                    <input type="text" name="premix_kode[]" class="form-control" value="<?= $pm->kode ?>">
-                                </div>
-                                <div class="col-md-2">
-                                    <label>Berat</label>
-                                    <input type="text" name="premix_berat[]" class="form-control" value="<?= $pm->berat ?>">
-                                </div>
-                                <div class="col-md-3">
-                                    <label>Sensori</label><br>
-                                    <div class="d-flex gap-2">
-                                        <input type="radio" class="btn-check" name="premix_sens[<?= $i ?>]" id="premix-oke-<?= $i ?>" value="oke" <?= $pm->sens == 'oke' ? 'checked' : '' ?>>
-                                        <label class="btn btn-outline-success" for="premix-oke-<?= $i ?>">Oke</label>
-
-                                        <input type="radio" class="btn-check" name="premix_sens[<?= $i ?>]" id="premix-tidak-<?= $i ?>" value="tidak" <?= $pm->sens == 'tidak' ? 'checked' : '' ?>>
-                                        <label class="btn btn-outline-danger" for="premix-tidak-<?= $i ?>">Tidak</label>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </div>
-
-            <div class="form-group row">
-                <div class="col-sm-4">
-                    <label class="form-label font-weight-bold">Hasil Mixing</label>
-                    <select name="hasil_mixing" class="form-control <?= form_error('hasil_mixing') ? 'is-invalid' : '' ?>">
-                        <option value="">-- Pilih --</option>
-                        <option value="Oke" <?= $produksi->hasil_mixing == 'Oke' ? 'selected' : '' ?>>Oke</option>
-                        <option value="Tidak Oke" <?= $produksi->hasil_mixing == 'Tidak Oke' ? 'selected' : '' ?>>Tidak Oke</option>
-                    </select>
-                    <div class="invalid-feedback <?= !empty(form_error('hasil_mixing')) ? 'd-block' : '' ?>">
-                        <?= form_error('hasil_mixing') ?>
-                    </div>
+                <div class="form-group mb-4">
+                    <label>Catatan</label>
+                    <textarea class="form-control <?= form_error('catatan') ? 'is-invalid' : '' ?>" name="catatan" rows="2" placeholder="Opsional..."><?= html_escape(set_value('catatan', $produksi->catatan)); ?></textarea>
+                    <div class="invalid-feedback <?= form_error('catatan') ? 'd-block' : '' ?>"><?= form_error('catatan') ?></div>
                 </div>
 
-                <div class="col-sm-4">
-                    <label class="form-label font-weight-bold">Waktu Mulai Mixing</label>
-                    <input type="time" name="waktu_mulai_mixing" 
-                    class="form-control <?= form_error('waktu_mulai_mixing') ? 'is-invalid' : '' ?>" 
-                    value="<?= $produksi->waktu_mulai_mixing; ?>">
-                    <div class="invalid-feedback <?= !empty(form_error('waktu_mulai_mixing')) ? 'd-block' : '' ?>">
-                        <?= form_error('waktu_mulai_mixing') ?>
-                    </div>
-                </div>
-
-                <div class="col-sm-4">
-                    <label class="form-label font-weight-bold">Waktu Selesai Mixing</label>
-                    <input type="time" name="waktu_selesai_mixing" 
-                    class="form-control <?= form_error('waktu_selesai_mixing') ? 'is-invalid' : '' ?>" 
-                    value="<?= $produksi->waktu_selesai_mixing; ?>">
-                    <div class="invalid-feedback <?= !empty(form_error('waktu_selesai_mixing')) ? 'd-block' : '' ?>">
-                        <?= form_error('waktu_selesai_mixing') ?>
-                    </div>
-                </div>
-            </div>
-            <hr>
-
-            <label class="form-label font-weight-bold">SENSORI PRODUK</label>
-            <div class="form-group row">
-                <div class="col-sm-2">
-                    <label class="form-label font-weight-bold mb-2">Rasa</label>
-                    <div class="form-check">
-                        <input type="radio" name="sens_rasa" value="oke" <?= ($produksi->sens_rasa == 'oke') ? 'checked' : ''; ?>>
-                        <label>Oke</label>
-                    </div>
-                    <div class="form-check">
-                        <input type="radio" name="sens_rasa" value="tidak" <?= ($produksi->sens_rasa == 'tidak') ? 'checked' : ''; ?>>
-                        <label>Tidak</label>
-                    </div>
-                </div>
-                <div class="col-sm-2">
-                    <label class="form-label font-weight-bold mb-2">Aroma</label>
-                    <div class="form-check">
-                        <input type="radio" name="sens_aroma" value="oke" <?= ($produksi->sens_aroma == 'oke') ? 'checked' : ''; ?>>
-                        <label>Oke</label>
-                    </div>
-                    <div class="form-check">
-                        <input type="radio" name="sens_aroma" value="tidak" <?= ($produksi->sens_aroma == 'tidak') ? 'checked' : ''; ?>>
-                        <label>Tidak</label>
-                    </div>
-                </div>
-                <div class="col-sm-2">
-                    <label class="form-label font-weight-bold mb-2">Warna</label>
-                    <div class="form-check">
-                        <input type="radio" name="sens_warna" value="oke" <?= ($produksi->sens_warna == 'oke') ? 'checked' : ''; ?>>
-                        <label>Oke</label>
-                    </div>
-                    <div class="form-check">
-                        <input type="radio" name="sens_warna" value="tidak" <?= ($produksi->sens_warna == 'tidak') ? 'checked' : ''; ?>>
-                        <label>Tidak</label>
-                    </div>
-                </div>
-                <div class="col-sm-2">
-                    <label class="form-label font-weight-bold mb-2">Tekstur</label>
-                    <div class="form-check">
-                        <input type="radio" name="sens_tekstur" value="oke" <?= ($produksi->sens_tekstur == 'oke') ? 'checked' : ''; ?>>
-                        <label>Oke</label>
-                    </div>
-                    <div class="form-check">
-                        <input type="radio" name="sens_tekstur" value="tidak" <?= ($produksi->sens_tekstur == 'tidak') ? 'checked' : ''; ?>>
-                        <label>Tidak</label>
-                    </div>
-                </div>
-            </div>
-
-            <div class="form-group row">
-                <div class="col-sm-6">
-                    <label class="form-label font-weight-bold">Catatan</label>
-                    <textarea class="form-control" name="catatan"><?= $produksi->catatan; ?></textarea>
-                </div>
-            </div>
-
-            <div class="row">
-                <div class="col">
-                    <button type="submit" class="btn btn-md btn-success mr-2">
-                        <i class="fa fa-save"></i> Simpan
-                    </button>
-                    <a href="<?= base_url('produksi')?>" class="btn btn-md btn-danger">
+                <div class="form-actions text-left">
+                    <button type="submit" class="btn btn-success px-4"><i class="fa fa-save"></i> Simpan</button>
+                    <a href="<?= base_url($is_audit ? 'produksi/audit' : 'produksi') ?>" class="btn btn-danger px-4">
                         <i class="fa fa-times"></i> Batal
                     </a>
                 </div>
-            </div>
-        </form>
+            </form>
+        </div>
     </div>
 </div>
-</div>
-</div>
 
-<style>
-    .breadcrumb{ background-color: #2E86C1; }
-    /* Saat dipilih, warnanya solid */
-    .btn-check:checked + .btn-outline-success {
-        background-color: #198754;
-        color: white;
-        border-color: #198754;
-    }
+<script>
+    $(document).ready(function () {
+        const rawmatData = <?= json_encode($produksi->raw_mat ?? []); ?>;
+        const premixData = <?= json_encode($produksi->premix ?? []); ?>;
+        const namaReadonly = <?= !$is_audit ? 'true' : 'false'; ?>;
 
-    .btn-check:checked + .btn-outline-danger {
-        background-color: #dc3545;
-        color: white;
-        border-color: #dc3545;
-    }
-</style>
+        function esc(t) {
+            return $('<div>').text(t == null ? '' : t).html().replace(/"/g, '&quot;');
+        }
+
+        function renderBahan(list, prefix, target) {
+            let html = '';
+            $.each(list || [], function (i, v) {
+                const sens = v.sens || 'oke';
+                html += `
+                <div class="border rounded p-3 mb-3 bg-white">
+                    <div class="form-row">
+                        <div class="col-md-3 mb-2">
+                            <label>Nama</label>
+                            <input type="text" name="${prefix}_nama[]" class="form-control" value="${esc(v.nama)}" ${namaReadonly ? 'readonly' : ''}>
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label>Kode</label>
+                            <input type="text" name="${prefix}_kode[]" class="form-control" value="${esc(v.kode)}">
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label>Berat</label>
+                            <input type="text" name="${prefix}_berat[]" class="form-control" value="${esc(v.berat)}">
+                        </div>
+                        <div class="col-md-3 mb-2">
+                            <label>Sensori</label>
+                            <input type="hidden" name="${prefix}_sens[${i}]" id="${prefix}-sens-${i}" value="${esc(sens)}">
+                            <div class="bahan-sensori-buttons">
+                                <button type="button" class="btn ${sens == 'oke' ? 'btn-success' : 'btn-outline-success'} btn-bahan-sensori" data-target="#${prefix}-sens-${i}" data-value="oke">Oke</button>
+                                <button type="button" class="btn ${sens == 'tidak' ? 'btn-danger' : 'btn-outline-danger'} btn-bahan-sensori" data-target="#${prefix}-sens-${i}" data-value="tidak">Tidak</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>`;
+            });
+            $(target).html(html || '<small class="text-muted">Tidak ada data.</small>');
+        }
+
+        $(document).on('click', '.btn-sensori, .btn-bahan-sensori', function () {
+            const button = $(this);
+            const value = button.data('value');
+
+            $(button.data('target')).val(value);
+
+            button.closest('.sensori-buttons, .bahan-sensori-buttons').find('.btn').each(function () {
+                $(this).removeClass('btn-success btn-danger btn-outline-success btn-outline-danger')
+                .addClass($(this).data('value') === 'oke' ? 'btn-outline-success' : 'btn-outline-danger');
+            });
+
+            button.removeClass('btn-outline-success btn-outline-danger')
+            .addClass(value === 'oke' ? 'btn-success' : 'btn-danger');
+        });
+
+        renderBahan(rawmatData, 'raw', '#form-rawmat-wrapper');
+        renderBahan(premixData, 'premix', '#form-premix-wrapper');
+    });
+</script>

@@ -69,4 +69,33 @@ class Auth_model extends CI_Model
 		$this->session->unset_userdata(self::SESSION_KEY);
 		return !$this->session->has_userdata(self::SESSION_KEY);
 	}
+public function login_via_sso($remoteUuid)
+{
+    $this->db->where('uuid', $remoteUuid);
+    $user = $this->db->get($this->_table)->row();
+
+    if (!$user) {
+        return FALSE;
+    }
+
+    if (isset($user->status) && $user->status != 1) {
+        return 'not_active';
+    }
+
+    if (empty($user->departemen)) {
+        return 'empty_dept';
+    }
+
+    $this->session->set_userdata([
+        self::SESSION_KEY => $user->uuid,
+        'username' => $user->username,
+        'nama' => $user->nama,
+        'tipe_user' => $user->tipe_user,
+        'plant' => $user->plant,
+        'foto' => $user->foto ?? 'profil.png'
+    ]);
+
+    return $this->session->has_userdata(self::SESSION_KEY);
+}
+
 }

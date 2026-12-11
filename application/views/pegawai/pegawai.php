@@ -1,14 +1,5 @@
 <!-- Begin Page Content -->
 <div class="container-fluid">
-
-    <!-- Page Heading -->
-    <h1 class="h3 mb-2 text-gray-800"></h1>
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <!-- Page Heading -->
-        <h1 class="h3 mb-2 text-gray-800">Daftar Pegawai</h1>
-        <a href="<?= base_url('pegawai/tambah')?>" class="btn btn-md btn-primary shadow-sm"><i class="fas fa-plus fa-sm text-white-50"></i>Tambah</a>
-    </div>
-
     <?php if($this->session->flashdata('success_msg')): ?>
         <div class="alert alert-success text-center">
             <i class="fas fa-check"></i>
@@ -30,18 +21,29 @@
 
         <div class="form-group" id="cpi">
           <div class="card-body">
+            <div class="d-sm-flex align-items-center justify-content-between mb-4">
+                <h1 class="h3 mb-2 text-gray-800">Daftar Pegawai</h1>
+                <?php if (can_access('can access add master')): ?>
+                    <a href="<?= base_url('pegawai/tambah')?>" class="btn btn-md btn-primary shadow-sm">
+                        <i class="fas fa-plus fa-sm text-white-50"></i>Tambah
+                    </a>
+                <?php endif; ?>
+            </div>
+            <hr>
             <div class="table-responsive">
                 <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
                     <thead>
                         <tr>
-                            <th>No</th>
-                            <th>Nama Karyawan</th>
-                            <th>Email</th>
-                            <th>Username</th>
-                            <th>Plant</th>
-                            <th>Departemen</th>
+                            <th class="text-center align-middle">No</th>
+                            <th class="text-center align-middle">Nama Karyawan</th>
+                            <th class="text-center align-middle">Email</th>
+                            <th class="text-center align-middle">Username</th>
+                            <th class="text-center align-middle">Plant</th>
+                            <th class="text-center align-middle">Departemen</th>
                             <!-- <th>Tipe User</th> -->
-                            <th>Action</th>
+                            <?php if (can_access('can access edit master')): ?>
+                                <th>Action</th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
@@ -50,12 +52,12 @@
                         foreach($pegawai as $val) {
                             ?>
                             <tr>
-                                <td><?= $no; ?></td>
-                                <td><?= $val->nama; ?></td>
-                                <td><?= $val->email; ?></td>
-                                <td><?= $val->username; ?></td>
-                                <td><?= $val->plant; ?></td>
-                                <td><?= $val->departemen; ?></td>
+                                <td class="text-center align-middle"><?= $no; ?></td>
+                                <td class="align-middle"><?= $val->nama; ?></td>
+                                <td class="align-middle"><?= $val->email; ?></td>
+                                <td class="text-center align-middle"><?= $val->username; ?></td>
+                                <td class="text-center align-middle"><?= $val->plant; ?></td>
+                                <td class="text-center align-middle"><?= $val->departemen; ?></td>
                                 <!-- <td>
                                     <?php
                                     if ($val->tipe_user == 0) {
@@ -71,34 +73,34 @@
                                     }
                                     ?>
                                 </td> -->
-                                <td class="text-center">
-                                    <!-- <a href="<?= base_url('pegawai/edit/'.$val->uuid);?>" class="btn btn-sm btn-warning">
-                                        <i class="fas fa-edit">Edit</i>
-                                    </a>  -->
-                                    <a href="<?= base_url('pegawai/edit/'.$val->uuid);?>" class="btn btn-primary btn-icon-split">
+                                <?php if (can_access('can access edit master')): ?>
+                                    <td class="text-center">
+                                        <a href="<?= base_url('pegawai/edit/'.$val->uuid);?>" class="btn btn-warning btn-icon-split">
+                                            <span class="text">Edit</span>
+                                        </a> 
+                                    <!-- <a href="<?= base_url('pegawai/edit/'.$val->uuid);?>" class="btn btn-warning btn-icon-split">
                                         <span class="text">Edit</span>
-                                    </a>
+                                    </a> -->
                                     <!-- <a href="<?= base_url('pegawai/edituser/'.$val->uuid);?>" class="btn btn-info btn-sm">
                                         <i class="fas fa-info-circle">Uname</i>
                                     </a>
                                     <a href="<?= base_url('pegawai/editpass/'.$val->uuid);?>" class="btn btn-info btn-sm">
                                         <i class="fas fa-info-circle">Pass</i>
                                     </a> -->
-                                    <a href="<?= base_url('pegawai/delete/'.$val->uuid);?>" class="btn btn-danger btn-icon-split" onclick="return confirm('Yakin ingin menghapus data ini?')">
+                                    <!-- <a href="<?= base_url('pegawai/delete/'.$val->uuid);?>" class="btn btn-danger btn-icon-split" onclick="return confirm('Yakin ingin menghapus data ini?')">
                                         <span class="text">Delete</span>
-                                    </a>
+                                    </a> -->
                                 </td>
-                            </tr>
-                            <?php 
-                            $no++;
-                        }
-                        ?>
-                    </tbody>
-                </table>
-            </div>
-        </div>  
-    </div>
+                            <?php endif; ?>
+                        </tr>
+                        <?php 
+                        $no++;
+                    }
+                    ?>
+                </tbody>
+            </table>
+        </div>
+    </div>  
 </div>
-
 </div>
 </div>

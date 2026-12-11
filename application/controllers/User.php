@@ -19,7 +19,7 @@ class User extends CI_Controller {
 			'SPV QC' => 2,
 			'Produksi' => 3, 
 			'Forelady' => 8,
-			'QC Inspector' => 4
+			'QC Inspector' => 4,
 		];
 
 		return $mapping[$roleName] ?? null; 

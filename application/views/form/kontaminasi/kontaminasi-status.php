@@ -1,12 +1,13 @@
-<div class="container-fluid">
-    <!-- Page Heading -->
-    <h1 class="h3 mb-3 text-center text-gray-800 font-weight-bold border-bottom pb-2">Detail Kontaminasi Benda Asing</h1>
 
-    <!-- Breadcrumb -->
+<div class="container-fluid">
+    <h1 class="h3 mb-3 text-gray-800 font-weight-bold text-center">
+        Detail Kontaminasi Benda Asing
+    </h1>
+
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a class="text-white" href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] . '?search=' . urlencode($this->input->get('search')) : base_url('kontaminasi-verifikasi'); ?>">
+                <a class="text-white" href="<?= base_url('kontaminasi'); ?>">
                     <i class="fas fa-arrow-left"></i> Daftar Kontaminasi Benda Asing
                 </a>
             </li>
@@ -17,9 +18,9 @@
     <div class="card shadow mb-4">
         <div class="card-body">
             <div class="table-responsive">
-                <?php 
-                    $datetime = (new DateTime($kontaminasi->date))->format('d-m-Y');
-                    $time = (new DateTime($kontaminasi->time))->format('H:i');
+                <?php
+                $datetime = (new DateTime($kontaminasi->date))->format('d-m-Y');
+                $time = (new DateTime($kontaminasi->time))->format('H:i');
                 ?>
                 <table class="table table-bordered">
                     <thead class="text-center">
@@ -64,7 +65,9 @@
                             <td>Bukti Temuan</td>
                             <td>
                                 <?php if (!empty($kontaminasi->bukti)): ?>
-                                    <img src="<?= base_url('uploads/' . $kontaminasi->bukti); ?>" alt="Bukti Temuan" style="max-width: 200px; max-height: 150px;">
+                                    <a href="<?= base_url('uploads/' . $kontaminasi->bukti); ?>" target="_blank">
+                                        <img src="<?= base_url('uploads/' . $kontaminasi->bukti); ?>" alt="Bukti Temuan" style="max-width:200px;max-height:150px;">
+                                    </a>
                                 <?php else: ?>
                                     <p>Tidak ada gambar</p>
                                 <?php endif; ?>
@@ -107,8 +110,8 @@
                             <option value="1" <?= set_select('status_spv', '1'); ?> <?= $kontaminasi->status_spv == 1 ? 'selected' : ''; ?>>Verified</option>
                             <option value="2" <?= set_select('status_spv', '2'); ?> <?= $kontaminasi->status_spv == 2 ? 'selected' : ''; ?>>Revision</option>
                         </select>
-                        <div class="invalid-feedback <?= !empty(form_error('status_spv')) ? 'd-block' : '' ; ?>">
-                            <?= form_error('status_spv') ?>
+                        <div class="invalid-feedback <?= !empty(form_error('status_spv')) ? 'd-block' : ''; ?>">
+                            <?= form_error('status_spv'); ?>
                         </div>
                     </div>
                 </div>
@@ -117,18 +120,18 @@
                     <div class="col-sm-6">
                         <label class="form-label font-weight-bold">Catatan Revisi</label>
                         <textarea class="form-control <?= form_error('catatan_spv') ? 'is-invalid' : '' ?>" name="catatan_spv"><?= $kontaminasi->catatan_spv; ?></textarea>
-                        <div class="invalid-feedback <?= !empty(form_error('catatan_spv')) ? 'd-block' : '' ; ?>">
-                            <?= form_error('catatan_spv') ?>
+                        <div class="invalid-feedback <?= !empty(form_error('catatan_spv')) ? 'd-block' : ''; ?>">
+                            <?= form_error('catatan_spv'); ?>
                         </div>
                     </div>
                 </div>
 
                 <div class="form-group row mt-3">
                     <div class="col-sm-6">
-                        <button type="submit" class="btn btn-success btn-md mr-2">
+                        <button type="submit" class="btn btn-success btn-md">
                             <i class="fa fa-save"></i> Simpan
                         </button>
-                        <a href="<?= base_url('kontaminasi/verifikasi'); ?>" class="btn btn-danger btn-md">
+                        <a href="<?= base_url('kontaminasi'); ?>" class="btn btn-danger btn-md">
                             <i class="fa fa-times"></i> Batal
                         </a>
                     </div>
@@ -137,45 +140,3 @@
         </div>
     </div>
 </div>
-</div>
-
-<!-- CSS -->
-<style>
-    .breadcrumb {
-        background-color: #2E86C1;
-    }
-
-    .breadcrumb .breadcrumb-item a {
-        color: #fff;
-        font-weight: 500;
-    }
-
-    .table {
-        width: 100%;
-        font-size: 15px;
-    }
-
-    .table th,
-    .table td {
-        padding: 10px;
-        text-align: left;
-        border: 1px solid #dee2e6;
-        white-space: normal !important;
-    }
-
-    .table td:first-child {
-        font-weight: bold;
-        width: 220px;
-    }
-
-    @media (max-width: 768px) {
-        .table th,
-        .table td {
-            font-size: 14px;
-        }
-
-        h1.h3 {
-            font-size: 20px;
-        }
-    }
-</style>

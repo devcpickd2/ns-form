@@ -1,131 +1,185 @@
 <div class="container-fluid">
-    <!-- Page Heading -->
-    <h1 class="h3 mb-2 text-gray-800">Detail Disposisi Produk dan Prosedur</h1>
+    <h1 class="h3 mb-2 text-gray-800 font-weight-bold">Detail Disposisi Produk dan Prosedur</h1>
+
     <nav aria-label="breadcrumb">
-        <ol class="breadcrumb"> 
+        <ol class="breadcrumb">
             <li class="breadcrumb-item">
                 <a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] . '?search=' . urlencode($this->input->get('search')) : base_url('disposisi-verifikasi'); ?>">
-                    <i class="fas fa-arrow-left"></i> Daftar Disposisi Produk dan Prosedur</a>
-                </li>
-            </ol>
-        </nav>
+                    <i class="fas fa-arrow-left"></i> Daftar Disposisi Produk dan Prosedur
+                </a>
+            </li>
+        </ol>
+    </nav>
 
+    <?php
+    $status_produksi = (string) ($disposisi->status_produksi ?? '0');
+    $status_spv = (string) ($disposisi->status_spv ?? '0');
+
+    $datetime = !empty($disposisi->date) ? strtotime($disposisi->date) : false;
+
+    $fmt = function ($tgl) {
+        return !empty($tgl) ? date('d-m-Y H:i', strtotime($tgl)) : '-';
+    };
+
+    $status_produksi_badge = [
+        '0' => '<span class="badge badge-secondary">Created</span>',
+        '1' => '<span class="badge badge-success">Checked</span>',
+        '2' => '<span class="badge badge-danger">Re-Check</span>',
+    ];
+
+    $status_spv_badge = [
+        '0' => '<span class="badge badge-secondary">Created</span>',
+        '1' => '<span class="badge badge-success">Verified</span>',
+        '2' => '<span class="badge badge-danger">Revision</span>',
+    ];
+    ?>
+
+    <div id="detailContent">
+        <!-- INFORMASI DISPOSISI -->
         <div class="card shadow mb-4">
+            <div class="card-header font-weight-bold">
+                <i class="fas fa-info-circle mr-1"></i> Informasi Disposisi
+            </div>
             <div class="card-body">
-                <div class="form-group row">
-                    <div class="table-responsive">
-                        <table class="table table-bordered" width="100%" cellspacing="0">
-                            <thead>
-                                <?php 
-                                $datetime = new datetime($disposisi->date);
-                                $datetime = $datetime->format('d-m-Y');
-                                ?>
-                                <tr>
-                                    <th style="text-align:center;" colspan="6">DISPOSISI PRODUK DAN PROSEDUR</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                              <tr>
-                                <td><b>Tanggal</b></td>
-                                <td colspan=2 style="text-align:left;"><b><?= $datetime;?></b></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Nomor</td>
-                                <td colspan="4"><?= $disposisi->nomor;?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Kepada</td>
-                                <td colspan="4"><?= $disposisi->kepada;?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Disposisi</td>
-                                <td colspan="4"><?= $disposisi->disposisi;?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Dasar Disposisi</td>
-                                <td colspan="4"> <?= !empty($disposisi->dasar_disposisi) ? $disposisi->dasar_disposisi : 'Tidak ada'; ?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Uraian Disposisi</td>
-                                <td colspan="4"> <?= !empty($disposisi->uraian_disposisi) ? $disposisi->uraian_disposisi : 'Tidak ada'; ?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Catatan</td>
-                                <td colspan="4"> <?= !empty($disposisi->catatan) ? $disposisi->catatan : 'Tidak ada'; ?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">QC</td>
-                                <td colspan="4"><?= $disposisi->username;?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Produksi</td>
-                                <td colspan="4"><?= $disposisi->nama_produksi;?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Diketahui Produksi</td>
-                                <td colspan="4">
-                                    <?php
-                                    if ($disposisi->status_produksi == 0) {
-                                        echo '<span style="color: #99a3a4; font-weight: bold;">Created</span>';
-                                    } elseif ($disposisi->status_produksi == 1) {
-                                        echo '<span style="color: #28b463; font-weight: bold;">Checked</span>';
-                                    } elseif ($disposisi->status_produksi == 2) {
-                                        echo '<span style="color: red; font-weight: bold;">Re-Check</span>';
-                                    }
-                                ?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Catatan Produksi</td>
-                                <td colspan="4"><?= !empty($disposisi->catatan_produksi) ? $disposisi->catatan_produksi : 'Tidak ada'; ?></td>
-                            </tr>
-                            <tr>
-                                <td colspan="2">Disetujui Supervisor</td>
-                                <td colspan="4"><?php
-                                if ($disposisi->status_spv == 0) {
-                                    echo '<span style="color: #99a3a4; font-weight: bold;">Created</span>';
-                                } elseif ($disposisi->status_spv == 1) {
-                                    echo '<span style="color: #28b463; font-weight: bold;">Verified</span>';
-                                } elseif ($disposisi->status_spv == 2) {
-                                    echo '<span style="color: red; font-weight: bold;">Revision</span>';
-                                }
-                            ?></td>
+                <div class="row text-center">
+                    <div class="col-md-3 mb-3">
+                        <div class="text-muted small">Tanggal</div>
+                        <div class="font-weight-bold">
+                            <?= $datetime ? date('d-m-Y', $datetime) : '-'; ?>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="text-muted small">Nomor</div>
+                        <div class="font-weight-bold">
+                            <?= html_escape($disposisi->nomor ?? '-'); ?>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="text-muted small">Kepada</div>
+                        <div class="font-weight-bold">
+                            <?= html_escape($disposisi->kepada ?? '-'); ?>
+                        </div>
+                    </div>
+                    <div class="col-md-3 mb-3">
+                        <div class="text-muted small">CC</div>
+                        <div class="font-weight-bold">
+                          <?= !empty($disposisi->cc) ? nl2br(html_escape($disposisi->cc)) : '-'; ?>
+                      </div>
+                  </div>
+              </div>
+          </div>
+      </div>
+
+      <!-- DETAIL DISPOSISI -->
+      <div class="card shadow mb-4">
+        <div class="card-header font-weight-bold">
+            <i class="fas fa-clipboard-list mr-1"></i> Detail Disposisi
+        </div>
+        <div class="card-body">
+            <div class="table-responsive">
+                <table class="table table-bordered mb-0">
+                    <tbody>
+                        <tr>
+                            <th class="bg-light">Disposisi</th>
+                            <td><?= !empty($disposisi->disposisi) ? nl2br(html_escape($disposisi->disposisi)) : '-'; ?></td>
                         </tr>
                         <tr>
-                            <td colspan="2">Catatan Supervisor</td>
-                            <td colspan="4"><?= !empty($disposisi->catatan_spv) ? $disposisi->catatan_spv : 'Tidak ada'; ?></td>
+                            <th class="bg-light">Dasar Disposisi</th>
+                            <td>
+                                <?= !empty($disposisi->dasar_disposisi) ? nl2br(html_escape($disposisi->dasar_disposisi)) : 'Tidak ada'; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="bg-light">Uraian Disposisi</th>
+                            <td>
+                                <?= !empty($disposisi->uraian_disposisi) ? nl2br(html_escape($disposisi->uraian_disposisi)) : 'Tidak ada'; ?>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th class="bg-light">Catatan</th>
+                            <td>
+                                <?= !empty($disposisi->catatan) ? nl2br(html_escape($disposisi->catatan)) : 'Tidak ada'; ?>
+                            </td>
                         </tr>
                     </tbody>
-                </table>    
+                </table>
             </div>
         </div>
     </div>
 </div>
+
+<!-- VERIFIKASI -->
+<div class="card shadow mb-4">
+    <div class="card-header font-weight-bold">
+        <i class="fas fa-user-check mr-1"></i> Verifikasi
+    </div>
+    <div class="card-body">
+        <div class="table-responsive">
+            <table class="table table-bordered mb-0">
+                <thead class="thead-light text-center">
+                    <tr>
+                        <th>Peran</th>
+                        <th>Status</th>
+                        <th>Nama</th>
+                        <th>Tanggal</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td><b>QC</b></td>
+                        <td class="text-center">
+                            <span class="badge badge-info">Created</span>
+                        </td>
+                        <td><?= html_escape($disposisi->username ?? '-'); ?></td>
+                        <td class="text-center">
+                            <?= $fmt($disposisi->created_at ?? null); ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><b>Produksi</b></td>
+                        <td class="text-center">
+                            <?= $status_produksi_badge[$status_produksi] ?? $status_produksi_badge['0']; ?>
+                        </td>
+                        <td>
+                            <?= $status_produksi !== '0' ? html_escape($disposisi->nama_produksi ?? '-') : '-'; ?>
+                        </td>
+                        <td class="text-center">
+                            <?= $status_produksi !== '0' ? $fmt($disposisi->tgl_update_produksi ?? null) : '-'; ?>
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><b>Supervisor</b></td>
+                        <td class="text-center">
+                            <?= $status_spv_badge[$status_spv] ?? $status_spv_badge['0']; ?>
+                        </td>
+                        <td>
+                            <?= $status_spv !== '0' ? html_escape($disposisi->nama_spv ?? '-') : '-'; ?>
+                        </td>
+                        <td class="text-center">
+                            <?= $status_spv !== '0' ? $fmt($disposisi->tgl_update_spv ?? null) : '-'; ?>
+                        </td>
+                    </tr>
+
+                    <?php if ($status_produksi === '2' || !empty($disposisi->catatan_produksi)): ?>
+                        <tr>
+                            <th class="bg-light">Catatan Produksi</th>
+                            <td colspan="3">
+                                <?= !empty($disposisi->catatan_produksi) ? nl2br(html_escape($disposisi->catatan_produksi)) : 'Tidak ada'; ?>
+                            </td>
+                        </tr>
+                    <?php endif; ?>
+
+                    <?php if ($status_spv === '2' || !empty($disposisi->catatan_spv)): ?>
+                        <tr>
+                            <th class="bg-light">Catatan Supervisor</th>
+                            <td colspan="3">
+                                <?= !empty($disposisi->catatan_spv) ? nl2br(html_escape($disposisi->catatan_spv)) : 'Tidak ada'; ?>
+                            </td>
+                        </tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
 </div>
 </div>
-<style type="text/css">
-    .breadcrumb {
-        background-color: #2E86C1;
-    }
-    .no-border {
-        border: none;
-        box-shadow: none;
-    }
-    .table {
-        width: 50%; 
-        font-size: 16px; 
-        margin: 0 auto; 
-    }
-    .table, .table th, .table td {
-        border: none;
-    }
-    .table th, .table td {
-        padding: 6px 8px;
-        text-align: left;
-        border-bottom: 1px solid #ddd;
-        word-wrap: break-word;
-        white-space: normal !important;
-    }
-    .table td {
-        white-space: nowrap;
-    }
-</style>

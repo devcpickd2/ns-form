@@ -1,105 +1,118 @@
 <div class="container-fluid">
-    <div class="d-sm-flex align-items-center justify-content-between mb-4">
-        <h1 class="h3 mb-2 text-gray-800">Daftar Pemeriksaan Kekuatan Magnet Trap</h1>
-    </div>
 
     <?php if($this->session->flashdata('success_msg')): ?>
         <div class="alert alert-success text-center">
             <i class="fas fa-check"></i>
             <?= $this->session->flashdata('success_msg') ?>
-        </div><br>
+        </div>
+        <br>
     <?php endif ?>
 
     <?php if($this->session->flashdata('error_msg')): ?>
         <div class="alert alert-danger text-center">
             <i class="fas fa-times"></i>
             <?= $this->session->flashdata('error_msg') ?>
-        </div><br>
+        </div>
+        <br>
     <?php endif ?>
 
     <div class="card shadow mb-4">
         <div class="card-body">
-
-          <form method="get" action="<?= base_url('kekuatanmagnet/cetak') ?>" class="form-inline mb-3">
-            <label for="bulan" class="mr-2">Pilih Bulan:</label>
-            <input type="month" name="bulan" id="bulan" class="form-control mr-2"
-            value="<?= isset($_GET['bulan']) ? $_GET['bulan'] : date('Y-m') ?>">
-            <button type="submit" class="btn btn-primary">Tampilkan</button>
-        </form>
-
-        <!-- Tabel Data -->
-        <div class="table-responsive">
-            <table id="dataTable" class="table table-bordered" width="100%" cellspacing="0">
-                <thead>
-                    <tr>
-                        <th width="20px" class="text-center">No</th>
-                        <th>Tanggal</th>
-                        <th>Nama Alat</th>
-                        <th>Nilai Pengukuran</th>
-                        <th>Last Updated</th>
-                        <th>Last Verified</th>
-                        <th>SPV</th>
-                        <th class="text-center">Action</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    <?php 
-                    $no = 1;
-                    foreach($kekuatanmagnet as $val): 
-                        $datetime = new DateTime($val->date);
-                        $tanggal = $datetime->format('d-m-Y');
-                        ?>
+            <div class="d-sm-flex align-items-center justify-content-between mb-4">
+                <h1 class="h3 mb-2 text-gray-800">Pemeriksaan Kekuatan Magnet Trap</h1>
+                <!-- button ke mode audit -->
+                <?php if ($this->session->userdata('tipe_user') != 1): ?>
+                    <a href="<?= base_url('kekuatanmagnet/audit') ?>" class="btn btn-audit btn-sm" title="Audit Mode">
+                        <i class="fas fa-user-shield btn-audit__icon"></i>
+                        Audit
+                    </a>
+                <?php endif; ?>
+            </div>
+            <hr>
+            <div class="table-responsive">
+                <table id="dataTable" class="table table-bordered" width="100%" cellspacing="0">
+                    <thead>
                         <tr>
-                            <td class="text-center"><?= $no++; ?></td>
-                            <td><?= $tanggal ?></td>
-                            <td><?= $val->nama_alat ?></td>
-                            <td><?= $val->nilai ?></td>
-                            <td><?= date('H:i - d m Y', strtotime($val->modified_at)); ?></td>
-                            <td><?= date('H:i - d m Y', strtotime($val->tgl_update_spv)); ?></td>
-                            <td class="text-center">
-                                <?php
-                                if ($val->status_spv == 0) {
-                                    echo '<span style="color: #99a3a4; font-weight: bold;">Created</span>';
-                                } elseif ($val->status_spv == 1) {
-                                    echo '<span style="color: #28b463; font-weight: bold;">Verified</span>';
-                                } elseif ($val->status_spv == 2) {
-                                    echo '<span style="color: red; font-weight: bold;">Revision</span>';
-                                }
-                                ?>
-                            </td>
-                            <td class="text-center">
-                                <a href="<?= base_url('kekuatanmagnet/status/'.$val->uuid); ?>" class="btn btn-warning btn-icon-split">
-                                    <span class="text">Verifikasi</span>
-                                </a>
-                            </td>
+                            <th class="text-center">No</th>
+                            <th class="text-center">Tanggal</th>
+                            <th class="text-center">Nama Alat</th>
+                            <th class="text-center">Nilai Pengukuran</th>
+                            <th class="text-center">Last Updated</th>
+                            <th class="text-center">SPV</th>
+                            <?php if ($this->session->userdata('tipe_user') != 1): ?>
+                                <th class="text-center">Action</th>
+                            <?php endif; ?>
                         </tr>
-                    <?php endforeach; ?>
-                </tbody>
-            </table>
+                    </thead>
+                    <tbody>
+                        <!-- data SSR -->
+                    </tbody>
+                </table>
+            </div>
+            <hr>
+            <form method="get" action="<?= base_url('kekuatanmagnet/cetak') ?>" class="form-inline mb-3">
+                <label for="bulan" class="mr-2">Pilih Bulan:</label>
+                <div class="form-inline">
+                    <input type="month" name="bulan" id="bulan" class="form-control mr-2" value="<?= isset($_GET['bulan']) ? $_GET['bulan'] : date('Y-m') ?>">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-file-pdf"></i>
+                    </button>
+                </div>
+            </form>
         </div>
-
     </div>
 </div>
-</div>
-</div>
-
-<style>
-    th {
-        background-color: #f8f9fc;
-    }
-</style>
-
-<!-- Tambahkan CDN DataTables -->
-<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap4.min.css">
-<script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
-<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap4.min.js"></script>
 
 <script>
-    $(document).ready(function() {
-        $('#dataTable').DataTable({
-            "pageLength": 10,
-            "ordering": true
+    $(document).ready(function () {
+        var table = $('#dataTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ordering: false,
+            autoWidth: false,
+            order: [],
+            ajax: {
+                url: '<?= base_url('kekuatanmagnet/verifikasi') ?>',
+                type: 'POST',
+
+                data: function (d) {
+                    d.tanggal = $('#filterTanggal').val() || '';
+                },
+
+                error: function (xhr, error, thrown) {
+                    console.log('AJAX ERROR');
+                    console.log(xhr.status);
+                    console.log(xhr.responseText);
+                    console.log(error);
+                    console.log(thrown);
+                }
+            },
+
+            columnDefs: [
+                {
+                    targets: '_all',
+                    orderable: false
+                },
+                {
+                    targets: '_all',
+                    className: 'text-center align-middle'
+                }
+            ],
+
+            dom:
+            '<"row"<"col-sm-6"l><"col-sm-6 text-right"f>>' +
+            '<"row"<"col-sm-12"tr>>' +
+            '<"row"<"col-sm-5"i><"col-sm-7"p>>'
         });
+
+        $('.dataTables_filter').prepend(
+            '<label class="mb-0 mr-2">Date</label>' +
+            '<input type="date" id="filterTanggal" class="form-control mr-2" style="width:180px; display:inline-block;">'
+        );
+
+        $('#filterTanggal').on('change', function () {
+            table.ajax.reload(null, false);
+        });
+
     });
 </script>

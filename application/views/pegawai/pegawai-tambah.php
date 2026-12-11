@@ -4,11 +4,11 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="<?= base_url('pegawai')?>">
+                <a href="<?= base_url('pegawai')?>" class="text-white">
                     <i class="fas fa-arrow-left">
                     </i> Daftar Pegawai</a>
                 </li>
-                <li class="breadcrumb-item active" aria-current="page">Tambah</li>
+                <li class="breadcrumb-item active text-white" aria-current="page">Tambah</li>
             </ol>
         </nav>
         <div class="card shadow mb-4">
@@ -77,13 +77,13 @@
                             <option disabled selected>Pilih User</option>
                             <option value="0" <?= set_select('tipe_user', 0); ?>>Admin</option>
                             <option value="1" <?= set_select('tipe_user', 1); ?>>Manager</option>
-                            <option value="2" <?= set_select('tipe_user', 2); ?>>Supervisor</option>
+                            <option value="2" <?= set_select('tipe_user', 2); ?>>Supervisor QC</option>
                             <option value="3" <?= set_select('tipe_user', 3); ?>>Foreman/Forelady Produksi</option>
                             <option value="8" <?= set_select('tipe_user', 8); ?>>Foreman/Forelady QC</option>
-                            <option value="4" <?= set_select('tipe_user', 4); ?>>Inspector</option>
+                            <option value="4" <?= set_select('tipe_user', 4); ?>>QC Inspector</option>
                             <option value="5" <?= set_select('tipe_user', 5); ?>>Enginer</option>
-                            <option value="6" <?= set_select('tipe_user', 6); ?>>Warehouse</option>
-                            <option value="7" <?= set_select('tipe_user', 7); ?>>Lab</option>
+                            <option value="7" <?= set_select('tipe_user', 7); ?>>Audit</option>
+                            <option value="9" <?= set_select('tipe_user', 9); ?>>Superadmin</option>
                         </select>
                         <div class="invalid-feedback <?= !empty(form_error('tipe_user')) ? 'd-block' : '' ; ?> "><?= form_error('tipe_user') ?></div>
                     </div>
@@ -102,9 +102,3 @@
         </div>
     </div>
 </div>
-</div>
-<style type="text/css">
-    .breadcrumb{
-        background-color: #2E86C1;
-    }
-</style>

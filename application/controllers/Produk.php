@@ -52,26 +52,51 @@ class Produk extends CI_Controller {
 		$this->load->view('partials/footer');
 	}
 
-
 	public function edit($uuid)
 	{
 		$rules = $this->produk_model->rules();
 		$this->form_validation->set_rules($rules);
 
 		if ($this->form_validation->run() == TRUE) {
-			
+
 			$update = $this->produk_model->update($uuid);
+
 			if ($update) {
-				$this->session->set_flashdata('success_msg', 'Data List Produk berhasil di Update');
+				$this->session->set_flashdata(
+					'success_msg',
+					'Data List Produk berhasil di Update'
+				);
 				redirect('produk');
-			}else {
-				$this->session->set_flashdata('error_msg', 'Data List Produk gagal di Update');
+			} else {
+				$this->session->set_flashdata(
+					'error_msg',
+					'Data List Produk gagal di Update'
+				);
 				redirect('produk');
 			}
 		}
 
-		$data = array('produk' => $this->produk_model->get_by_uuid($uuid),
-			'active_nav' => 'produk');
+    // Ambil data produk berdasarkan UUID
+		$produk = $this->produk_model->get_by_uuid($uuid);
+
+    // Kalau data tidak ditemukan
+		if (!$produk) {
+			show_404();
+		}
+
+    // Decode spesifikasi
+		$spesifikasi = json_decode(
+			$produk->spesifikasi ?? '{}',
+			true
+		);
+
+    // Data untuk view
+		$data = array(
+			'produk'     => $produk,
+			'active_nav' => 'produk',
+			'raw'        => $spesifikasi['raw'] ?? [],
+			'premix'     => $spesifikasi['premix'] ?? []
+		);
 
 		$this->load->view('partials/head', $data);
 		$this->load->view('produk/produk-edit', $data);

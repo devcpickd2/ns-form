@@ -1,84 +1,80 @@
 <div class="container-fluid">
-    <!-- Page Heading -->
-    <h1 class="h3 mb-2 text-gray-800">Tambah Data Pemusnahan Barang / Produk</h1>
+    <h1 class="h3 mb-3 text-gray-800 font-weight-bold">Tambah Data Pemusnahan Barang / Produk</h1>
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="<?= base_url('pemusnahan')?>">
-                    <i class="fas fa-arrow-left">
-                    </i> Daftar Data Pemusnahan Barang / Produk</a>
-                </li>
-                <!-- <li class="breadcrumb-item active" aria-current="page">Tambah</li> -->
-            </ol>
-        </nav> 
-        <div class="card shadow mb-4">
-            <div class="card-body">
-                <form class="user" method="post" action="<?= base_url('pemusnahan/tambah');?>" enctype="multipart/form-data">
-                    <div class="form-group row">
-                        <div class="col-sm-4">
-                            <label class="form-label font-weight-bold">Tanggal</label>
-                            <input type="date" name="date" class="form-control <?= form_error('date') ? 'invalid' : '' ?> " value="<?php echo date("Y-m-d") ?>">
-                            <div class="invalid-feedback <?= !empty(form_error('date')) ? 'd-block' : '' ; ?> ">
-                                <?= form_error('date') ?>
-                            </div>
+                <a href="<?= base_url('pemusnahan') ?>" class="text-white">
+                    <i class="fas fa-arrow-left"></i> Daftar Data Pemusnahan Barang / Produk
+                </a>
+            </li>
+            <li class="breadcrumb-item active text-white" aria-current="page">Tambah</li>
+        </ol>
+    </nav>
+
+    <div class="card form-card mb-4">
+        <div class="card-body">
+            <form method="post" action="<?= base_url('pemusnahan/tambah'); ?>" enctype="multipart/form-data">
+
+                <!-- Informasi Produk -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-box-open"></i> Informasi Produk</div>
+                    <div class="form-row">
+                        <div class="col-md-6 mb-3">
+                            <label>Tanggal</label>
+                            <input type="date" name="date" class="form-control <?= form_error('date') ? 'is-invalid' : '' ?>" value="<?= set_value('date', date('Y-m-d')) ?>">
+                            <div class="invalid-feedback <?= form_error('date') ? 'd-block' : '' ?>"><?= form_error('date') ?></div>
                         </div>
-                        <div class="col-sm-4">
-                            <label class="form-label font-weight-bold">Nama Produk</label>
-                            <input type="text" name="nama_produk" class="form-control <?= form_error('nama_produk') ? 'invalid' : '' ?> " value="<?= set_value('nama_produk'); ?>">
-                            <div class="invalid-feedback <?= !empty(form_error('nama_produk')) ? 'd-block' : '' ; ?> ">
-                                <?= form_error('nama_produk') ?>
-                            </div>
-                        </div> 
-                    </div>
-                    <div class="form-group row">
-                        <div class="col-sm-4">
-                            <label class="form-label font-weight-bold">Kode Produksi</label>
-                            <input type="text" name="kode_produksi" class="form-control <?= form_error('kode_produksi') ? 'invalid' : '' ?> " value="<?= set_value('kode_produksi'); ?>">
-                            <div class="invalid-feedback <?= !empty(form_error('kode_produksi')) ? 'd-block' : '' ; ?> ">
-                                <?= form_error('kode_produksi') ?>
-                            </div>
-                        </div> 
-                        <div class="col-sm-4">
-                            <label class="form-label font-weight-bold">Best Before</label>
-                            <input type="date" name="best_before" class="form-control <?= form_error('best_before') ? 'invalid' : '' ?> " value="<?php echo date('Y-m-d', strtotime('+1 year')) ?>">
-                            <div class="invalid-feedback <?= !empty(form_error('best_before')) ? 'd-block' : '' ; ?> ">
-                                <?= form_error('best_before') ?>
-                            </div>
-                        </div> 
-                    </div>
-                    <div class="form-group row">
-                        <div class="col-sm-4">
-                            <label class="form-label font-weight-bold">Analisa Masalah</label>
-                            <textarea class="form-control" name="analisa"></textarea>
-                            <div class="invalid-feedback <?= !empty(form_error('analisa')) ? 'd-block' : '' ; ?> ">
-                                <?= form_error('analisa') ?>
-                            </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Nama Produk</label>
+                            <select name="nama_produk" class="form-control <?= form_error('nama_produk') ? 'is-invalid' : '' ?>">
+                                <option value="">Pilih Produk</option>
+                                <?php foreach ($produk as $p): ?>
+                                    <option value="<?= html_escape($p->nama_produk) ?>" <?= set_value('nama_produk') == $p->nama_produk ? 'selected' : '' ?>>
+                                        <?= html_escape($p->nama_produk) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            <div class="invalid-feedback <?= form_error('nama_produk') ? 'd-block' : '' ?>"><?= form_error('nama_produk') ?></div>
                         </div>
-                        <div class="col-sm-4">
-                            <label class="form-label font-weight-bold">Keterangan</label>
-                            <textarea class="form-control" name="keterangan"></textarea>
-                            <div class="invalid-feedback <?= !empty(form_error('keterangan')) ? 'd-block' : '' ; ?> ">
-                                <?= form_error('keterangan') ?>
-                            </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Kode Produksi</label>
+                            <input type="text" name="kode_produksi" class="form-control <?= form_error('kode_produksi') ? 'is-invalid' : '' ?>" value="<?= html_escape(set_value('kode_produksi')) ?>">
+                            <div class="invalid-feedback <?= form_error('kode_produksi') ? 'd-block' : '' ?>"><?= form_error('kode_produksi') ?></div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Best Before</label>
+                            <input type="date" name="best_before" class="form-control <?= form_error('best_before') ? 'is-invalid' : '' ?>" value="<?= set_value('best_before', date('Y-m-d', strtotime('+1 year'))) ?>">
+                            <div class="invalid-feedback <?= form_error('best_before') ? 'd-block' : '' ?>"><?= form_error('best_before') ?></div>
                         </div>
                     </div>
-                    <div class="row">
-                        <div class="col">
-                            <button type="submit" class="btn btn-md btn-success mr-2">
-                                <i class="fa fa-save"></i> Simpan
-                            </button>
-                            <a href="<?= base_url('pemusnahan')?>" class="btn btn-md btn-danger">
-                                <i class="fa fa-times"></i> Batal
-                            </a>
+                </div>
+
+                <!-- Analisa -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-search"></i> Analisa</div>
+                    <div class="form-row">
+                        <div class="col-md-6 mb-3">
+                            <label>Analisa Masalah</label>
+                            <textarea class="form-control" name="analisa" rows="3"><?= set_value('analisa') ?></textarea>
+                            <div class="invalid-feedback <?= form_error('analisa') ? 'd-block' : '' ?>"><?= form_error('analisa') ?></div>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label>Keterangan</label>
+                            <textarea class="form-control" name="keterangan" rows="3" placeholder="Opsional..."><?= set_value('keterangan') ?></textarea>
+                            <div class="invalid-feedback <?= form_error('keterangan') ? 'd-block' : '' ?>"><?= form_error('keterangan') ?></div>
                         </div>
                     </div>
-                </form>
-            </div>
+                </div>
+
+                <div class="form-actions text-left">
+                    <button type="submit" class="btn btn-success px-4">
+                        <i class="fa fa-save"></i> Simpan
+                    </button>
+                    <a href="<?= base_url('pemusnahan') ?>" class="btn btn-danger px-4">
+                        <i class="fa fa-times"></i> Batal
+                    </a>
+                </div>
+            </form>
         </div>
     </div>
 </div>
-<style type="text/css">
-    .breadcrumb{
-        background-color: #2E86C1;
-    }
-</style>

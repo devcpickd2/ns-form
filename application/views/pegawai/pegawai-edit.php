@@ -4,11 +4,11 @@
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="<?= base_url('pegawai')?>">
+                <a href="<?= base_url('pegawai')?>" class="text-white">
                     <i class="fas fa-arrow-left">
                     </i> Daftar Pegawai</a>
                 </li>
-                <li class="breadcrumb-item active" aria-current="page">Edit</li>
+                <li class="breadcrumb-item active text-white" aria-current="page">Edit</li>
             </ol>
         </nav>
         <div class="card shadow mb-4">
@@ -100,7 +100,6 @@
             </form>
         </div>
     </div>
-</div>
 </div>
 <style type="text/css">
     .breadcrumb{

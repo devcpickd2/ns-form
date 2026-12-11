@@ -1,5 +1,5 @@
 <div class="container-fluid">
-    <h1 class="h3 mb-4 text-gray-800 font-weight-bold">Tambah Kebersihan Karyawan</h1>
+    <h1 class="h3 mb-3 text-gray-800 font-weight-bold">Tambah Kebersihan Karyawan</h1>
 
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
@@ -12,122 +12,109 @@
         </ol>
     </nav>
 
-    <div class="card shadow-sm mb-5">
+    <?php
+    $produksi_input = $this->session->userdata('produksi_input');
+    $tanggal = set_value('date', isset($produksi_input['tanggal']) ? $produksi_input['tanggal'] : date("Y-m-d"));
+    $shift = set_value('shift', isset($produksi_input['shift']) ? $produksi_input['shift'] : '');
+
+    $kebersihan_items = [
+        'seragam' => 'Seragam',
+        'apron' => 'Apron',
+        'tangan_kuku' => 'Tangan dan Kuku',
+        'kosmetik' => 'Kosmetik',
+        'perhiasan' => 'Perhiasan',
+        'masker' => 'Masker',
+        'topi_hairnet' => 'Topi / Hairnet',
+        'sepatu' => 'Sepatu Kerja'
+    ];
+    $opsi = [
+        'ok' => ['Oke', 'is-ok'],
+        'tidak oke' => ['Tidak Oke', 'is-out'],
+        'tidak dipakai' => ['Tidak Dipakai', 'is-na']
+    ];
+    ?>
+
+    <div class="card form-card mb-4">
         <div class="card-body">
             <form method="post" action="<?= base_url('kebersihankaryawan/tambah'); ?>" enctype="multipart/form-data">
-                <!-- Tanggal & Shift -->
-                <?php
-                $produksi_input = $this->session->userdata('produksi_input');
-                $tanggal = set_value('date', isset($produksi_input['tanggal']) ? $produksi_input['tanggal'] : date("Y-m-d"));
-                $shift = set_value('shift', isset($produksi_input['shift']) ? $produksi_input['shift'] : '');
-                ?>
-                <div class="form-group row">
-                    <div class="col-sm-6">
-                        <label class="form-label font-weight-bold">Tanggal</label>
-                        <input type="date" name="date" class="form-control <?= form_error('date') ? 'is-invalid' : '' ?>" 
-                        value="<?= $tanggal ?>">
-                        <div class="invalid-feedback <?= form_error('date') ? 'd-block' : '' ?>">
-                            <?= form_error('date') ?>
-                        </div>
-                    </div>
-                    <div class="col-sm-6">
-                        <label class="form-label font-weight-bold">Shift</label>
-                        <select class="form-control <?= form_error('shift') ? 'is-invalid' : '' ?>" name="shift">
-                            <option disabled <?= empty($shift) ? 'selected' : '' ?>>Pilih Shift</option>
-                            <option value="1" <?= $shift == '1' ? 'selected' : '' ?>>Shift 1</option>
-                            <option value="2" <?= $shift == '2' ? 'selected' : '' ?>>Shift 2</option>
-                            <option value="3" <?= $shift == '3' ? 'selected' : '' ?>>Shift 3</option>
-                        </select>
-                        <div class="invalid-feedback <?= form_error('shift') ? 'd-block' : '' ?>">
-                            <?= form_error('shift') ?>
-                        </div>
-                    </div>
-                </div>
 
-                <!-- Nama & Bagian -->
-                <div class="form-group row">
-                    <div class="col-md-6">
-                        <label class="font-weight-bold">Nama</label>
-                        <input type="text" name="nama" value="<?= set_value('nama'); ?>" class="form-control <?= form_error('nama') ? 'is-invalid' : '' ?>">
-                        <div class="invalid-feedback"><?= form_error('nama') ?></div>
-                    </div>
-                    <div class="col-md-6">
-                        <label class="font-weight-bold">Bagian</label>
-                        <input type="text" name="bagian" value="<?= set_value('bagian'); ?>" class="form-control <?= form_error('bagian') ? 'is-invalid' : '' ?>">
-                        <div class="invalid-feedback"><?= form_error('bagian') ?></div>
-                    </div>
-                </div>
-
-                <hr>
-                <label class="font-weight-bold">Kebersihan</label>
-
-                <!-- Looping untuk radio group -->
-                <div class="form-group row">
-                    <?php
-                    $kebersihan_items = [
-                        'seragam' => 'Seragam',
-                        'apron' => 'Apron',
-                        'tangan_kuku' => 'Tangan dan Kuku',
-                        'kosmetik' => 'Kosmetik',
-                        'perhiasan' => 'Perhiasan',
-                        'masker' => 'Masker',
-                        'topi_hairnet' => 'Topi / Hairnet',
-                        'sepatu' => 'Sepatu Kerja'
-                    ];
-                    $opsi = ['ok' => 'Ok', 'tidak oke' => 'Tidak Oke', 'tidak dipakai' => 'Tidak Dipakai'];
-                    foreach ($kebersihan_items as $name => $label): ?>
+                <!-- Informasi Umum -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-calendar-alt"></i> Informasi Pemeriksaan</div>
+                    <div class="form-row">
                         <div class="col-md-3 mb-3">
-                            <label class="font-weight-bold"><?= $label ?></label><br>
-                            <?php foreach ($opsi as $val => $text): ?>
-                                <div class="form-check form-check-inline">
-                                    <input class="form-check-input" type="radio" name="<?= $name ?>" value="<?= $val ?>" <?= set_value($name) == $val ? 'checked' : '' ?>>
-                                    <label class="form-check-label"><?= $text ?></label>
-                                </div>
-                            <?php endforeach; ?>
-                            <div class="invalid-feedback d-block"><?= form_error($name) ?></div>
+                            <label>Tanggal</label>
+                            <input type="date" name="date" class="form-control <?= form_error('date') ? 'is-invalid' : '' ?>" value="<?= $tanggal ?>">
+                            <div class="invalid-feedback <?= form_error('date') ? 'd-block' : '' ?>"><?= form_error('date') ?></div>
                         </div>
-                    <?php endforeach; ?>
+                        <div class="col-md-3 mb-3">
+                            <label>Shift</label>
+                            <select class="form-control <?= form_error('shift') ? 'is-invalid' : '' ?>" name="shift">
+                                <option disabled <?= empty($shift) ? 'selected' : '' ?>>Pilih Shift</option>
+                                <option value="1" <?= $shift == '1' ? 'selected' : '' ?>>Shift 1</option>
+                                <option value="2" <?= $shift == '2' ? 'selected' : '' ?>>Shift 2</option>
+                                <option value="3" <?= $shift == '3' ? 'selected' : '' ?>>Shift 3</option>
+                            </select>
+                            <div class="invalid-feedback <?= form_error('shift') ? 'd-block' : '' ?>"><?= form_error('shift') ?></div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label>Nama</label>
+                            <input type="text" name="nama" value="<?= set_value('nama'); ?>" class="form-control <?= form_error('nama') ? 'is-invalid' : '' ?>">
+                            <div class="invalid-feedback <?= form_error('nama') ? 'd-block' : '' ?>"><?= form_error('nama') ?></div>
+                        </div>
+                        <div class="col-md-3 mb-3">
+                            <label>Bagian</label>
+                            <input type="text" name="bagian" value="<?= set_value('bagian'); ?>" class="form-control <?= form_error('bagian') ? 'is-invalid' : '' ?>">
+                            <div class="invalid-feedback <?= form_error('bagian') ? 'd-block' : '' ?>"><?= form_error('bagian') ?></div>
+                        </div>
+                    </div>
                 </div>
 
-                <!-- Tindakan & Catatan -->
-                <div class="form-group row">
-                    <div class="col-md-6">
-                        <label class="font-weight-bold">Tindakan Koreksi</label>
-                        <textarea name="tindakan" class="form-control <?= form_error('tindakan') ? 'is-invalid' : '' ?>"><?= set_value('tindakan'); ?></textarea>
+                <!-- Kebersihan -->
+                <div class="form-section">
+                    <div class="form-section__title"><i class="fas fa-user-check"></i> Kebersihan</div>
+                    <div class="form-row">
+                        <?php foreach ($kebersihan_items as $name => $label): ?>
+                            <div class="col-md-3 mb-3">
+                                <div class="radio-item">
+                                    <label><?= $label ?></label>
+                                    <div class="radio-pills">
+                                        <?php foreach ($opsi as $val => $o): ?>
+                                            <label class="radio-pill <?= $o[1] ?>">
+                                                <input type="radio" name="<?= $name ?>" value="<?= $val ?>" <?= set_value($name) == $val ? 'checked' : '' ?>>
+                                                <span><?= $o[0] ?></span>
+                                            </label>
+                                        <?php endforeach; ?>
+                                    </div>
+                                    <div class="invalid-feedback d-block"><?= form_error($name) ?></div>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <div class="col-md-6 mb-3">
+                        <label>Tindakan Koreksi</label>
+                        <textarea name="tindakan" rows="2" placeholder="Opsional..." class="form-control <?= form_error('tindakan') ? 'is-invalid' : '' ?>"><?= set_value('tindakan'); ?></textarea>
                         <div class="invalid-feedback"><?= form_error('tindakan') ?></div>
                     </div>
-                    <div class="col-md-6">
-                        <label class="font-weight-bold">Catatan</label>
-                        <textarea name="catatan" class="form-control <?= form_error('catatan') ? 'is-invalid' : '' ?>"><?= set_value('catatan'); ?></textarea>
+                    <div class="col-md-6 mb-3">
+                        <label>Catatan</label>
+                        <textarea name="catatan" rows="2" placeholder="Opsional..." class="form-control <?= form_error('catatan') ? 'is-invalid' : '' ?>"><?= set_value('catatan'); ?></textarea>
                         <div class="invalid-feedback"><?= form_error('catatan') ?></div>
                     </div>
                 </div>
 
-                <!-- Tombol -->
-                <div class="form-group row">
-                    <div class="col">
-                        <button type="submit" class="btn btn-success mr-2">
-                            <i class="fa fa-save"></i> Simpan
-                        </button>
-                        <a href="<?= base_url('kebersihankaryawan') ?>" class="btn btn-danger">
-                            <i class="fa fa-times"></i> Batal
-                        </a>
-                    </div>
+                <div class="form-actions text-left">
+                    <button type="submit" class="btn btn-success px-4">
+                        <i class="fa fa-save"></i> Simpan
+                    </button>
+                    <a href="<?= base_url('kebersihankaryawan') ?>" class="btn btn-danger px-4">
+                        <i class="fa fa-times"></i> Batal
+                    </a>
                 </div>
             </form>
         </div>
     </div>
 </div>
-<style>
-    .breadcrumb {
-        background-color: #2E86C1;
-    }
-
-    .form-check-inline {
-        margin-right: 10px;
-    }
-
-    textarea.form-control {
-        height: 100px;
-    }
-</style>

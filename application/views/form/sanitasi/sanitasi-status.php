@@ -1,10 +1,9 @@
 <div class="container-fluid">
-    <!-- Page Heading -->
-    <h1 class="h3 mb-2 text-gray-800">Detail Pemeriksaan Sanitasi</h1>
+    <h1 class="h3 mb-3 text-gray-800 font-weight-bold text-center">Detail Pemeriksaan Sanitasi</h1>
     <nav aria-label="breadcrumb">
         <ol class="breadcrumb">
             <li class="breadcrumb-item">
-                <a href="<?= isset($_SERVER['HTTP_REFERER']) ? $_SERVER['HTTP_REFERER'] . '?search=' . urlencode($this->input->get('search')) : base_url('sanitasi-verifikasi'); ?>">
+                <a class="text-white" href="<?= base_url('sanitasi'); ?>">
                     <i class="fas fa-arrow-left"></i> Daftar Pemeriksaan Sanitasi
                 </a>
             </li>
@@ -13,7 +12,6 @@
 
     <div class="card shadow mb-4">
         <div class="card-body">
-            <!-- Tabel Informasi Umum -->
             <div class="table-responsive mb-4">
                 <table class="table table-bordered table-sm">
                     <thead class="thead-light">
@@ -21,7 +19,7 @@
                             <th colspan="4" class="text-center">Informasi Pemeriksaan</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody> 
                         <tr>
                             <th>Tanggal</th>
                             <td><?= (new DateTime($sanitasi->date))->format('d-m-Y'); ?></td>
@@ -44,7 +42,6 @@
                 </table>
             </div>
 
-            <!-- Tabel Detail Pemeriksaan -->
             <div class="table-responsive">
                 <h6 class="font-weight-bold text-primary mb-3">Detail Hasil Pemeriksaan</h6>
                 <table class="table table-hover table-bordered">
@@ -79,37 +76,38 @@
         </div>
     </div>
 
-    <!-- Verifikasi Section (Tetap) -->
     <div class="card shadow mb-4">
         <div class="card-body">
             <form class="user" method="post" action="<?= base_url('sanitasi/status/' . $sanitasi->uuid); ?>">
                 <div class="form-group row">
                     <div class="col-sm-6">
                         <label class="form-label font-weight-bold">Status</label>
-                        <select class="form-control <?= form_error('status_spv') ? 'invalid' : '' ?>" name="status_spv">
+                        <select class="form-control <?= form_error('status_spv') ? 'is-invalid' : ''; ?>" name="status_spv">
                             <option value="1" <?= set_select('status_spv', '1'); ?> <?= $sanitasi->status_spv == 1 ? 'selected' : ''; ?>>Verified</option>
                             <option value="2" <?= set_select('status_spv', '2'); ?> <?= $sanitasi->status_spv == 2 ? 'selected' : ''; ?>>Revision</option>
                         </select>
                         <div class="invalid-feedback <?= !empty(form_error('status_spv')) ? 'd-block' : ''; ?>">
-                            <?= form_error('status_spv') ?>
+                            <?= form_error('status_spv'); ?>
                         </div>
                     </div>
                 </div>
+
                 <div class="row form-group">
                     <div class="col-sm-6">
                         <label class="form-label font-weight-bold">Catatan Revisi</label>
                         <textarea class="form-control" name="catatan_spv"><?= $sanitasi->catatan_spv; ?></textarea>
                         <div class="invalid-feedback <?= !empty(form_error('catatan_spv')) ? 'd-block' : ''; ?>">
-                            <?= form_error('catatan_spv') ?>
+                            <?= form_error('catatan_spv'); ?>
                         </div>
                     </div>
                 </div>
+
                 <div class="row">
                     <div class="col">
                         <button type="submit" class="btn btn-md btn-success mr-2">
                             <i class="fa fa-save"></i> Simpan
                         </button>
-                        <a href="<?= base_url('sanitasi/verifikasi') ?>" class="btn btn-md btn-danger">
+                        <a href="<?= base_url('sanitasi'); ?>" class="btn btn-md btn-danger">
                             <i class="fa fa-times"></i> Batal
                         </a>
                     </div>
@@ -118,28 +116,3 @@
         </div>
     </div>
 </div>
-
-<!-- Style -->
-<style type="text/css">
-    .breadcrumb {
-        background-color: #2E86C1;
-    }
-
-    .table th, .table td {
-        font-size: 14px;
-        vertical-align: middle;
-        word-wrap: break-word;
-    }
-
-    .table-borderless td {
-        padding: 6px 12px;
-    }
-
-    .img-thumbnail {
-        border: 1px solid #ddd;
-        padding: 2px;
-        background-color: #fff;
-        max-height: 80px;
-        width: auto;
-    }
-</style>

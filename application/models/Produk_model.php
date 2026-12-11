@@ -21,6 +21,7 @@ class Produk_model extends CI_Model {
 		$uuid = Uuid::uuid4()->toString();
 
 		$nama_produk = $this->input->post('nama_produk');
+		$spesifikasi = $this->input->post('spesifikasi');
 		$plant = $this->session->userdata('plant');
 		$username = $this->session->userdata('username');
 
@@ -28,22 +29,24 @@ class Produk_model extends CI_Model {
 			'uuid' => $uuid,
 			'username' => $username,
 			'nama_produk' => $nama_produk,
+			'spesifikasi' => $spesifikasi,
 			'plant' => $plant
 		);
 
-		$this->db->insert('produk', $data); 
-		return($this->db->affected_rows() > 0) ? true :false;
+		$this->db->insert('produk', $data);
 
+		return ($this->db->affected_rows() > 0) ? true : false;
 	}
 
 	public function update($uuid)
 	{
 
 		$nama_produk = $this->input->post('nama_produk');
+		$spesifikasi = $this->input->post('spesifikasi');
 
 		$data = array(
 			'nama_produk' => $nama_produk,
-
+			'spesifikasi' => $spesifikasi,
 			'modified_at' => date("Y-m-d H:i:s")
 		);
 
@@ -63,6 +66,11 @@ class Produk_model extends CI_Model {
 	{
 		$this->db->order_by('created_at', 'DESC');
 		$plant = $this->session->userdata('plant');
+		$type_user = $this->session->userdata('tipe_user');
+
+		if ($type_user == 0 || $type_user == 1) {
+			return $this->db->get('produk')->result();
+		}
 		return $this->db->get_where('produk', ['plant' => $plant])->result();
 	}
 

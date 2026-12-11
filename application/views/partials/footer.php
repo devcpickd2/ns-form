@@ -1,8 +1,43 @@
 <!-- Footer -->
-<footer class="sticky-footer bg-white">
-    <div class="container my-auto">
-        <div class="copyright text-center my-auto">
-            <span>Copyright &copy; Industri 4.0 Cikande 2025</span>
+<script>
+    (function () {
+        if (window.__sbToggleBound) return;
+        window.__sbToggleBound = true; 
+
+        var sb = document.getElementById('accordionSidebar');
+        var mq = window.matchMedia('(max-width: 991.98px)');
+
+        function apply() {
+            if (mq.matches) {
+                var open = document.body.classList.contains('sidebar-open');
+                sb.style.setProperty('display', open ? 'flex' : 'none', 'important');
+            } else {
+                document.body.classList.remove('sidebar-open');
+                sb.style.removeProperty('display');
+            }
+        }
+
+        document.addEventListener('click', function (e) {
+            if (!e.target.closest('#sidebarToggleTop')) return;
+            e.preventDefault();
+            e.stopImmediatePropagation();
+            var open = document.body.classList.toggle('sidebar-open');
+            try { sessionStorage.setItem('sbOpen', open ? '1' : '0'); } catch (err) {}
+            apply();
+        }, true);
+
+        mq.addEventListener('change', apply);
+        apply();
+    })();
+</script>
+</div>
+<footer class="sticky-footer app-footer">
+    <div class="container-fluid">
+        <div class="app-footer__inner">
+            <span class="app-footer__text">&copy; <?= date('Y'); ?> <strong>Industri 4.0 Cikande</strong></span>
+            <span class="app-footer__dot"></span>
+            <span class="app-footer__text">New Seasoning</span>
+            <span class="app-footer__version">v1.5</span>
         </div>
     </div>
 </footer>

@@ -2,7 +2,6 @@
 date_default_timezone_set('Asia/Jakarta');
 use Ramsey\Uuid\Uuid;
 
-
 class Produksi_model extends CI_Model {
 	
 	public function rules()
@@ -62,8 +61,6 @@ class Produksi_model extends CI_Model {
 	public function insert()
 	{
 		$uuid = Uuid::uuid4()->toString();
-		$produksi_input = $this->session->userdata('produksi_input');
-		$nama_produksi = $produksi_input['nama_produksi'] ?? null;
 		$username = $this->session->userdata('username');
 		$plant = $this->session->userdata('plant');
 
@@ -79,9 +76,6 @@ class Produksi_model extends CI_Model {
 		$sens_tekstur = $this->input->post('sens_tekstur');
 		$sens_warna = $this->input->post('sens_warna');
 		$catatan = $this->input->post('catatan');
-
-		$status_produksi = "1";
-		$status_spv = "0";
 
     // --- AMBIL DATA PREMIX ---
 		$nama_premix = $this->input->post('premix_nama') ?? [];
@@ -133,9 +127,9 @@ class Produksi_model extends CI_Model {
 			'sens_tekstur' => $sens_tekstur,
 			'sens_warna' => $sens_warna,
 			'catatan' => $catatan,
-			'status_spv' => $status_spv,
-			'status_produksi' => $status_produksi,
-			'nama_produksi' => $nama_produksi,
+			'status_produksi' => '0',
+			'nama_produksi'   => null,
+			'status_spv'      => '0'
 		];
 
 		$this->db->insert('mixing', $data);
@@ -192,10 +186,11 @@ class Produksi_model extends CI_Model {
 		}
 		$data['raw_mat'] = json_encode($raw);
 
-		$this->db->where('uuid', $uuid);
-		$this->db->update('mixing', $data);
-
-		return ($this->db->affected_rows() > 0);
+		$this->db->where('uuid', $uuid)->update('mixing', $data);
+		$this->db->where('deleted_at IS NULL', null, false);
+		$ok = $this->db->affected_rows() > 0;
+		$this->db->where(['uuid' => $uuid, 'status_spv' => '2'])->update('mixing', ['status_spv' => '0', 'catatan_spv' => '']); 
+		return $ok;
 	}
 
 	public function rules_packing()
@@ -205,7 +200,7 @@ class Produksi_model extends CI_Model {
 				'field' => 'date_packing',
 				'label' => 'Date',
 				'rules' => 'required'
-			],
+			], 
 			[
 				'field' => 'shift_packing',
 				'label' => 'Packing Shift',
@@ -283,91 +278,92 @@ class Produksi_model extends CI_Model {
 			'modified_at'         => date("Y-m-d H:i:s")
 		);
 
-		$this->db->where('uuid', $uuid);
-		return $this->db->update('mixing', $data);
-	}
-
-	public function rules_verifikasi()
-	{
-		return[
-			[
-				'field' => 'status_spv',
-				'label' => 'Date',
-				'rules' => 'required'
-			],
-			[
-				'field' => 'catatan_spv',
-				'label' => 'Notes'
-			]
-
-		];
+		$this->db->where('uuid', $uuid)->update('mixing', $data);
+		$this->db->where('deleted_at IS NULL', null, false);
+		$ok = $this->db->affected_rows() > 0;
+		$this->db->where(['uuid' => $uuid, 'status_spv' => '2'])->update('mixing', ['status_spv' => '0', 'catatan_spv' => '']); 
+		return $ok;
 	}
 
 	public function verifikasi_update($uuid)
 	{
-
-		$nama_spv = $this->session->userdata('username');
-		$status_spv = $this->input->post('status_spv');
-		$catatan_spv = $this->input->post('catatan_spv');
-
-		$data = array(
-			'nama_spv' => $nama_spv,
-			'status_spv' => $status_spv,
-			'catatan_spv' => $catatan_spv,
-			'tgl_update' => date("Y-m-d H:i:s")
-		);
-
-		$this->db->update('mixing', $data, array('uuid' => $uuid));
-		return($this->db->affected_rows() > 0) ? true :false;
-
+		$this->db->where('uuid', $uuid)
+		->where('status_produksi', '1')
+		->where_in('status_spv', ['0', ''])
+		->update('mixing', [
+			'nama_spv'       => $this->session->userdata('username'),
+			'status_spv'     => $this->input->post('status_spv'),
+			'catatan_spv'    => trim((string) $this->input->post('catatan_spv')),
+			'tgl_update' 	 => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows() > 0;
 	}
 
-	public function rules_diketahui()
+	public function approve_produksi($uuid)
 	{
-		return[
-			[
-				'field' => 'status_produksi',
-				'label' => 'Status',
-				'rules' => 'required'
-			],
-			[
-				'field' => 'catatan_produksi',
-				'label' => 'Notes'
-			]	
+		$this->db->where('uuid', $uuid)
+		->where_in('status_produksi', ['0', ''])
+		->update('mixing', [
+			'status_produksi'     => '1',
+			'nama_produksi'       => $this->session->userdata('username'),
+			'tgl_update_prod'  	  => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows() > 0;
+	}
+
+	public function approve_multi($tanggal)
+	{
+		$this->db->where('DATE(date)', $tanggal)
+		->where('is_audit', 0)
+		->where('deleted_at IS NULL', null, false)
+		->where_in('status_produksi', ['0', ''])
+		->update('mixing', [
+			'status_produksi'     => '1',
+			'nama_produksi'       => $this->session->userdata('username'),
+			'tgl_update_prod' 	  => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows();
+	}
+
+	public function verifikasi_multi($tanggal)
+	{
+		$this->db->where('DATE(date)', $tanggal)
+		->where('is_audit', 0)
+		->where('deleted_at IS NULL', null, false)
+		->where('status_produksi', '1')
+		->where_in('status_spv', ['0', ''])
+		->update('mixing', [
+			'nama_spv'       => $this->session->userdata('username'),
+			'status_spv'     => '1',
+			'catatan_spv'    => '',
+			'tgl_update' => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows();
+	}
+
+	public function get_summary($tanggal = null)
+	{
+		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
+		$this->db->where('is_audit', 0);
+
+		if (!empty($tanggal)) {
+			$this->db->where('DATE(date)', $tanggal);
+		}
+
+		$r = $this->db->get('mixing_active mixing')->row();
+
+		return [
+			'total'    => (int) $r->total,
+			'approved' => (int) $r->approved,
+			'verified' => (int) $r->verified
 		];
 	}
-
-
-	public function diketahui_update($uuid)
-	{
-
-		$nama_produksi = $this->session->userdata('username');
-		$status_produksi = $this->input->post('status_produksi');
-		$catatan_produksi = $this->input->post('catatan_produksi');
-
-		$data = array(
-			'nama_produksi' => $nama_produksi,
-			'status_produksi' => $status_produksi,
-			'catatan_produksi' => $catatan_produksi,
-			'tgl_update_prod' => date("Y-m-d H:i:s")
-		);
-
-		$this->db->update('mixing', $data, array('uuid' => $uuid));
-		return($this->db->affected_rows() > 0) ? true :false;
-
-	}
-
-	// public function get_all()
-	// {
-	// 	$this->db->order_by('created_at', 'DESC');
-	// 	$data = $this->db->get('mixing')->result();
-	// 	return $data;
-	// }
 
 	public function get_all()
 	{
 		$this->db->select('mixing.*, produk.nama_produk'); 
-		$this->db->from('mixing');
+		$this->db->from('mixing_active mixing');
+		$this->db->where('mixing.is_audit', 0);
 		$this->db->join('produk', 'produk.uuid = mixing.nama_produk', 'left');  
 		$this->db->order_by('mixing.created_at', 'DESC');
 
@@ -376,15 +372,16 @@ class Produksi_model extends CI_Model {
 
 	public function get_produksi()
 	{
+		$this->db->where('mixing.is_audit', 0);
 		$this->db->order_by('created_at', 'DESC');
-		$data = $this->db->get('mixing')->result();
+		$data = $this->db->get('mixing_active mixing')->result();
 		return $data;
 	}
 
 	public function get_by_uuid($uuid)
 	{
 		$this->db->select('m.*, p.nama_produk as nama_produk_asli');
-		$this->db->from('mixing m');
+		$this->db->from('mixing_active m');
 		$this->db->join('produk p', 'm.nama_produk = p.uuid', 'left');
 		$this->db->where('m.uuid', $uuid);
 		$data = $this->db->get()->row();
@@ -397,41 +394,11 @@ class Produksi_model extends CI_Model {
 		return $data;
 	}
 
-	public function get_by_uuid_produksi($uuid_array)
-	{
-		if (empty($uuid_array)) {
-			return false;
-		}
-		log_message('debug', 'Array UUID yang diterima: ' . print_r($uuid_array, true));
-
-		$this->db->where_in('uuid', $uuid_array);
-		$query = $this->db->get('mixing');
-
-		log_message('debug', 'Query yang dijalankan: ' . $this->db->last_query());
-
-		if ($query->num_rows() > 0) {
-			return $query->result(); 
-		}	
-		return false;  
-	}
-
-	public function get_by_uuid_produksi_verif($uuid_array)
-	{
-		$this->db->select('nama_spv, tgl_update, date, shift, nama_produk, catatan, status_spv, username, premix, nama_produksi, tgl_update_prod, status_produksi');
-		$this->db->where_in('uuid', $uuid_array);
-		$this->db->order_by('tgl_update', 'DESC');  
-		$this->db->limit(1);  
-		$query = $this->db->get('mixing');
-
-		$data_produksi = $query->row();  
-		return $data_produksi; 
-	}
-
 	public function get_latest_today() {
 		$plant = $this->session->userdata('plant');
-
 		$this->db->select('mixing.*, produk.nama_produk'); 
-		$this->db->from('mixing');
+		$this->db->from('mixing_active mixing');
+		$this->db->where('mixing.is_audit', 0);
 		$this->db->join('produk', 'produk.uuid = mixing.nama_produk'); 
 		$this->db->where('mixing.date', date('Y-m-d'));
 		$this->db->where('mixing.plant', $plant);
@@ -439,17 +406,19 @@ class Produksi_model extends CI_Model {
 		$this->db->limit(1);
 
 		return $this->db->get()->row_array();
-	}
+	} 
 
-
-	public function count_today_same_product() {
-		$plant = $this->session->userdata('plant'); 
+	public function count_today_same_product()
+	{
+		$plant = $this->session->userdata('plant');
 
 		$this->db->select('nama_produk');
 		$this->db->where('plant', $plant);
-		$this->db->order_by('created_at', 'DESC'); 
-		$this->db->limit(1); 
-		$last_updated_product = $this->db->get('mixing')->row_array();
+		$this->db->where('is_audit', 0);
+		$this->db->order_by('created_at', 'DESC');
+		$this->db->limit(1);
+
+		$last_updated_product = $this->db->get('mixing_active mixing')->row_array();
 
 		if (!$last_updated_product) {
 			return 0;
@@ -458,15 +427,25 @@ class Produksi_model extends CI_Model {
 		$this->db->where('date', date('Y-m-d'));
 		$this->db->where('nama_produk', $last_updated_product['nama_produk']);
 		$this->db->where('plant', $plant);
-		return $this->db->count_all_results('mixing');
+		$this->db->where('is_audit', 0);
+
+		return $this->db->count_all_results('mixing_active mixing');
 	}
 
 	public function get_data_by_plant()
 	{
 		$this->db->select('mixing.*, produk.nama_produk'); 
-		$this->db->from('mixing');
+		$this->db->from('mixing_active mixing');
+		$this->db->where('mixing.is_audit', 0);
 		$this->db->join('produk', 'produk.uuid = mixing.nama_produk', 'left'); 
-		$this->db->where('mixing.plant', $this->session->userdata('plant'));
+
+		$plant = $this->session->userdata('plant');
+		$type_user = $this->session->userdata('type_user');
+
+		if (!in_array($type_user, [0, 1])) {
+			$this->db->where('mixing.plant', $plant);
+		}
+
 		$this->db->order_by('mixing.created_at', 'DESC');
 
 		return $this->db->get()->result();
@@ -475,7 +454,8 @@ class Produksi_model extends CI_Model {
 	public function get_last_kode_by_date($date)
 	{
 		$this->db->select('kode_produksi');
-		$this->db->from('mixing');
+		$this->db->from('mixing_active mixing');
+		$this->db->where('mixing.is_audit', 0);
 		$this->db->where('date', $date);
 		$this->db->order_by('created_at', 'DESC');
 		$this->db->limit(1);
@@ -485,60 +465,532 @@ class Produksi_model extends CI_Model {
 
 	public function delete_by_uuid($uuid)
 	{
-		$this->db->where('uuid', $uuid);
-		return $this->db->delete('mixing');
-	}
+		$this->db->group_start()
+		->where('uuid', $uuid)
+        ->or_where('source_uuid', $uuid)   // sekalian salinan audit
+        ->group_end()
+        ->where('deleted_at IS NULL', null, false)
+        ->update('mixing', ['deleted_at' => date('Y-m-d H:i:s')]);
 
-	public function get_by_date_and_produk($tanggal, $produk_uuid, $plant = null)
-	{
-		if (empty($tanggal) || empty($produk_uuid)) return false;
-
-    $this->db->select('m.*, p.nama_produk AS nama_produk_asli'); // ambil nama asli dari tabel produk
-    $this->db->from('mixing m');
-    $this->db->join('produk p', 'm.nama_produk = p.uuid', 'left'); // join tabel produk
-    $this->db->where('DATE(m.date)', $tanggal);
-    $this->db->where('m.nama_produk', $produk_uuid);
-
-    if (!empty($plant)) $this->db->where('m.plant', $plant);
-
-    $this->db->order_by('m.date', 'ASC');
-    $query = $this->db->get();
-    return $query->num_rows() > 0 ? $query->result() : false;
-}
-
-public function get_last_verif_by_date_and_produk($tanggal, $produk_uuid, $plant = null)
-{
-	if (empty($tanggal) || empty($produk_uuid)) return false;
-
-	$this->db->select('nama_spv, tgl_update, date, shift, nama_produk, catatan, status_spv, username, premix, nama_produksi, tgl_update_prod, status_produksi, date_packing, shift_packing, pukul_packing');
-	$this->db->where('DATE(date)', $tanggal);
-    $this->db->where('nama_produk', $produk_uuid); // gunakan UUID
-
-    if (!empty($plant)) $this->db->where('plant', $plant);
-
-    $this->db->order_by('tgl_update', 'DESC');
-    $this->db->limit(1);
-    $query = $this->db->get('mixing');
-
-    return $query->row();
-}
-
-public function get_produk_by_date($tanggal, $plant = null)
-{
-	$this->db->distinct();
-    $this->db->select('p.uuid, p.nama_produk'); // ambil UUID dan nama asli
-    $this->db->from('mixing m');
-    $this->db->join('produk p', 'm.nama_produk = p.uuid', 'left'); // join ke tabel produk
-    $this->db->where('DATE(m.date)', $tanggal);
-
-    if (!empty($plant)) {
-    	$this->db->where('m.plant', $plant);
+        return $this->db->affected_rows() > 0;
     }
 
-    $query = $this->db->get();
-    return $query->result();
-}
+    public function restore($uuid)
+    {
+    	$this->db->group_start()
+    	->where('uuid', $uuid)
+    	->or_where('source_uuid', $uuid) // sekalian salinan audit
+    	->group_end()
+    	->where('deleted_at IS NOT NULL', null, false)
+    	->update('mixing', ['deleted_at' => null]);
+
+    	return $this->db->affected_rows() > 0;
+    }
+    public function get_by_date_and_produk($tanggal, $produk_uuid, $audit = false)
+    {
+    	if (empty($tanggal) || empty($produk_uuid)) return false;
+
+    	$this->db->select('m.*, p.nama_produk AS nama_produk_asli');
+    	$this->db->from('mixing_active m');
+    	$this->db->join('produk p', 'm.nama_produk = p.uuid', 'left');
+    	$this->db->where('DATE(m.date)', $tanggal);
+    	$this->db->where('m.nama_produk', $produk_uuid);
+
+    	if ($audit) {
+    		$this->db->group_start();
+    		$this->db->where('m.is_audit', 1);
+    		$this->db->or_group_start();
+    		$this->db->where('m.is_audit', 0);
+    		$this->db->where("
+    			NOT EXISTS (
+    			SELECT 1
+    			FROM mixing_active audit
+    			WHERE audit.is_audit = 1
+    			AND audit.source_uuid = m.uuid
+    			)
+    			", NULL, FALSE);
+    		$this->db->group_end();
+    		$this->db->group_end();
+    	} else {
+    		$this->db->where('m.is_audit', 0);
+    	}
+
+    	$this->db->order_by('m.date', 'ASC');
+    	$query = $this->db->get();
+    	return $query->num_rows() > 0 ? $query->result() : false;
+    }
+
+    public function get_last_verif_by_date_and_produk($tanggal, $produk_uuid, $audit = false)
+    {
+    	if (empty($tanggal) || empty($produk_uuid)) return false;
+
+    	$this->db->select('m.nama_spv, m.tgl_update, m.date, m.shift, m.nama_produk, m.catatan, m.status_spv, m.username, m.premix, m.nama_produksi, m.tgl_update_prod, m.status_produksi, m.date_packing, m.shift_packing, m.pukul_packing');
+    	$this->db->from('mixing_active m');
+    	$this->db->where('DATE(m.date)', $tanggal);
+    	$this->db->where('m.nama_produk', $produk_uuid);
+
+    	if ($audit) {
+    		$this->db->where("
+    			(m.is_audit = 1 OR (m.is_audit = 0 AND NOT EXISTS (SELECT 1 FROM mixing_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = m.uuid)))", NULL, FALSE);
+    	} else {
+    		$this->db->where('m.is_audit', 0);
+    	}
+
+    	$this->db->order_by('m.tgl_update', 'DESC');
+    	$this->db->limit(1);
+    	$query = $this->db->get();
+
+    	return $query->row();
+    }
+
+    public function get_produk_by_date($tanggal)
+    {
+    	$this->db->distinct();
+    	$this->db->select('p.uuid, p.nama_produk');
+    	$this->db->from('mixing_active m');
+    	$this->db->where('m.is_audit', 0);
+    	$this->db->join('produk p', 'm.nama_produk = p.uuid', 'left');
+    	$this->db->where('DATE(m.date)', $tanggal);
+
+    	return $this->db->get()->result();
+    }
+
+    private $column_order = [null, 'mixing.date', 'produk.nama_produk', 'mixing.kode_produksi', 'mixing.date_packing', null, null, null];
+    private $column_search = ['mixing.date', 'mixing.shift', 'produk.nama_produk', 'mixing.kode_produksi', 'mixing.date_packing', 'mixing.pukul_packing', 'mixing.status_spv'];
+
+    private $audit_mode = false;
+    public function set_audit_mode($status = false)
+    {
+    	$this->audit_mode = $status;
+    }
+
+	// fitur restore data deleted
+    private $trash_mode = false;
+    public function set_trash_mode($status = false)
+    {
+    	$this->trash_mode = $status;
+    }
+
+    private function _datatables_query($tanggal = null, $search = null)
+    {
+    	$this->db->from($this->trash_mode ? 'mixing' : 'mixing_active mixing');
+    	$this->db->select('mixing.*, produk.nama_produk AS nama_produk, pegawai.nama AS nama_input, pspv.nama AS nama_spv_lengkap, pprod.nama AS nama_produksi_lengkap');
+    	$this->db->join('produk', 'produk.uuid = mixing.nama_produk', 'left');
+    	$this->db->join('pegawai', 'pegawai.username = mixing.username', 'left');
+    	$this->db->join('pegawai pspv', 'pspv.username = mixing.nama_spv', 'left');
+    	$this->db->join('pegawai pprod', 'pprod.username = mixing.nama_produksi', 'left');
+
+    	if (!empty($tanggal)) {
+    		$this->db->where('DATE(mixing.date)', $tanggal);
+    	}
+
+    	if (!empty($search)) {
+    		$this->db->group_start();
+
+    		foreach ($this->column_search as $i => $col) {
+    			if ($i === 0) {
+    				$this->db->like($col, $search);
+    			} else {
+    				$this->db->or_like($col, $search);
+    			}
+    		}
+
+    		$this->db->group_end();
+    	}
+    	if ($this->trash_mode) {
+    		// hanya data real yang terhapus (salinan audit ikut otomatis)
+    		$this->db->where('mixing.deleted_at IS NOT NULL', null, false);
+    		$this->db->where('mixing.is_audit', 0);
+    	} elseif ($this->audit_mode) {
+    		$this->db->group_start();
+    		$this->db->where('is_audit', 1);
+    		$this->db->or_group_start();
+    		$this->db->where('is_audit', 0);
+    		$this->db->where("NOT EXISTS 
+    			(SELECT 1 FROM mixing_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = mixing.uuid)", NULL, FALSE);
+    		$this->db->group_end();
+    		$this->db->group_end();
+    	} else {
+		// Halaman normal hanya data Real
+    		$this->db->where('is_audit', 0);
+    	}
+    }
+
+    public function count_all()
+    {
+    	if ($this->trash_mode) {
+    		$this->db->where('deleted_at IS NOT NULL', null, false);
+    		$this->db->where('is_audit', 0);
+    		return $this->db->count_all_results('mixing');
+    	} elseif ($this->audit_mode) {
+    		$this->db->where("
+    			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM mixing_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = mixing.uuid)))", NULL, FALSE);
+    	} else {
+    		$this->db->where('is_audit', 0);
+    	}
+
+    	return $this->db->count_all_results('mixing_active mixing');
+    }
+
+    public function count_filtered($tanggal = null, $search = null)
+    {
+    	$this->_datatables_query($tanggal, $search);
+    	return $this->db->count_all_results();
+    }
+
+    public function get_datatables($tanggal = null, $search = null, $order_idx = null, $order_dir = 'desc', $start = 0, $length = 10)
+    {
+    	$this->_datatables_query($tanggal, $search);
+    	if (!empty($tanggal)) {
+    		$this->db->where('DATE(date)', $tanggal);
+    	}
+    	if (
+    		$order_idx !== null &&
+    		isset($this->column_order[$order_idx]) &&
+    		$this->column_order[$order_idx] !== null
+    	) {
+    		$dir = strtolower($order_dir) === 'asc' ? 'ASC' : 'DESC';
+    		$this->db->order_by($this->column_order[$order_idx], $dir);
+    	} else {
+    		$this->db->order_by('mixing.date', 'DESC');
+    		$this->db->order_by('mixing.modified_at', 'DESC');
+    		$this->db->order_by('mixing.created_at', 'DESC');
+    	}
+
+    	if ((int) $length !== -1) {
+    		$this->db->limit((int) $length, (int) $start);
+    	}
+
+    	return $this->db->get()->result();
+    }
+
+    public function format_trash_row($val, $no, $options = [])
+    {
+    	$datetime = new DateTime($val->date);
+    	$tanggal = $datetime->format('d-m-Y');
+
+    	if (empty($val->date_packing) || $val->date_packing == '0000-00-00') {
+    		$sudah_packing = false;
+    		$packing = '<span class="nilai-pill is-out"><i class="fas fa-times-circle mr-1"></i>Belum Dikemas</span>';
+    	} else {
+    		$sudah_packing = true;
+    		$tanggal_packing = date('d-m-Y', strtotime($val->date_packing));
+    		$time = !empty($val->pukul_packing) ? date('H:i', strtotime($val->pukul_packing)) : '-';
+
+    		$packing = '<span class="nilai-pill is-ok"><i class="fas fa-check-circle mr-1"></i>' . $tanggal_packing . ' / ' . $time . '</span>';
+    	}
+
+    	$action = '<a href="' . base_url('produksi/restore/' . $val->uuid) . '" class="btn btn-success btn-icon-split" '
+    	. 'onclick="return confirm(\'Pulihkan data ini?\')"><span class="text">Restore</span></a>';
+    	$nama_input = $val->nama_input ?? '-';
+    	return [
+    		$no,
+    		'<div>' . date('d-m-Y', strtotime($tanggal)) . '</div><small class="text-muted">Shift ' . html_escape($val->shift) . '</small>',
+    		html_escape($val->nama_produk),
+    		html_escape($val->kode_produksi),
+    		$packing,
+    		html_escape($nama_input),
+    		date('d-m-Y H:i', strtotime($val->deleted_at)),
+    		$action
+    	];
+    }
+
+    public function format_datatable_row($val, $no, $options = [])
+    {
+    	$datetime = new DateTime($val->date);
+    	$tanggal = $datetime->format('d-m-Y');
+
+    	if (empty($val->date_packing) || $val->date_packing == '0000-00-00') {
+    		$sudah_packing = false;
+    		$packing = '<span class="nilai-pill is-out"><i class="fas fa-times-circle mr-1"></i>Belum Dikemas</span>';
+    	} else {
+    		$sudah_packing = true;
+    		$tanggal_packing = date('d-m-Y', strtotime($val->date_packing));
+    		$time = !empty($val->pukul_packing) ? date('H:i', strtotime($val->pukul_packing)) : '-';
+
+    		$packing = '<span class="nilai-pill is-ok"><i class="fas fa-check-circle mr-1"></i>' . $tanggal_packing . ' / ' . $time . '</span>';
+    	}
+
+    	$packing_button = '<a href="' . base_url('produksi/packing/' . $val->uuid) . '" '
+    	. 'class="btn btn-sm ' . ($sudah_packing ? 'btn-outline-success' : 'btn-success') . '" '
+    	. 'title="' . ($sudah_packing ? 'Ubah data packing' : 'Isi data packing') . '">'
+    	. '<i class="fas fa-box"></i> ' . ($sudah_packing ? 'Update' : 'Packing')
+    	. '</a>';
+
+    	$uuid    = $val->uuid;
+    	$spv_st  = (string) $val->status_spv;
+    	$prod_ok = ((string) $val->status_produksi === '1');
+
+    	$tgl_spv  = !empty($val->tgl_update) ? date('d-m-Y H:i', strtotime($val->tgl_update)) : '-';
+    	$tgl_prod = !empty($val->tgl_update_prod) ? date('d-m-Y H:i', strtotime($val->tgl_update_prod)) : '-';
+
+    // kolom status (data detail dibawa lewat data-*)
+    	if ($spv_st === '1' || $spv_st === '2') {
+    		$cls = $spv_st === '1' ? 'badge-success' : 'badge-danger';
+    		$lbl = $spv_st === '1' ? 'Diverifikasi' : 'Revisi';
+    		$spv = '<a href="#" class="badge ' . $cls . ' btn-modal" data-type="detail_spv"'
+    		. ' data-uuid="' . $uuid . '"'
+    		. ' data-status="' . $lbl . '"'
+    		. ' data-nama="' . html_escape($val->nama_spv_lengkap ?? $val->nama_spv ?? '') . '"'
+    		. ' data-tgl="' . $tgl_spv . '"'
+    		. ' data-catatan="' . html_escape($val->catatan_spv ?? '') . '">SPV: ' . $lbl . '</a>';
+    	} else {
+    		$spv = '<span class="badge badge-secondary">SPV: Belum Diverifikasi</span>';
+    	}
+
+    	$prod = $prod_ok
+    	? '<a href="#" class="badge badge-success btn-modal" data-type="detail_produksi"'
+    	. ' data-uuid="' . $uuid . '"'
+    	. ' data-status="Disetujui"'
+    	. ' data-nama="' . html_escape($val->nama_produksi_lengkap ?? $val->nama_produksi ?? '') . '"'
+    	. ' data-tgl="' . $tgl_prod . '">Produksi: Disetujui</a>'
+    	: '<span class="badge badge-secondary">Produksi: Belum Disetujui</span>';
+
+    	$status = $prod . '<br>' . $spv;
+
+		// Kolom Action
+    	$action = '';
+    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    		$action .= '<a href="' . base_url('produksi/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
+    	}
+
+    	if (can_access('can access delete button')) {
+    		$action .= '<a href="' . base_url('produksi/delete/' . $uuid) . '" class="btn btn-danger btn-sm mr-1" title="Hapus" onclick="return confirm(\'Yakin ingin menghapus data ini?\')"><i class="fas fa-trash"></i></a>';
+    	}
+
+    	if (can_access('can access detail')) {
+    		$action .= '<a href="' . base_url('produksi/detail/' . $uuid) . '" class="btn btn-info btn-sm btn-detail btn-sm mr-1" title="Detail"><i class="fas fa-eye"></i></a>';
+    	}
+
+    	if (can_access('can access approve button') && !$prod_ok) {
+    		$action .= '<button type="button" class="btn btn-success btn-sm mr-1 btn-modal" data-type="form_produksi" data-uuid="' . $uuid . '" title="Setujui"><i class="fas fa-check"></i></button>';
+    	}
+
+    	if (can_access('can access verify button')) {
+    		if (in_array($spv_st, ['0', ''], true)) {
+    			if ($prod_ok) {
+    				$action .= '<button type="button" class="btn btn-success btn-sm btn-modal" data-type="form_spv" data-uuid="' . $uuid . '" title="Verifikasi"><i class="fas fa-clipboard-check"></i></button>';
+    			} else {
+    				$action .= '<div class="action-status small text-info"><i class="fas fa-info-circle"></i> Menunggu Disetujui Produksi</div>';
+    			}
+    		}
+    	}
+    	$nama_input = $val->nama_input ?? '-';
+    	return [
+    		$no,
+    		'<div>' . date('d-m-Y', strtotime($tanggal)) . '</div><small class="text-muted">Shift ' . html_escape($val->shift) . '</small>',
+    		html_escape($val->nama_produk),
+    		html_escape($val->kode_produksi),
+    		$packing,
+    		$packing_button,
+    		html_escape($nama_input),
+    		$status,
+    		$action
+    	];
+    }
+
+    public function format_audit_datatable_row($val, $no, $options = [])
+    {
+    	$uuid    = $val->uuid;
+    	$spv_st  = (string) $val->status_spv;
+    	$prod_ok = ((string) $val->status_produksi === '1');
+
+    	$tgl_spv  = !empty($val->tgl_update) ? date('d-m-Y H:i', strtotime($val->tgl_update)) : '-';
+    	$tgl_prod = !empty($val->tgl_update_prod) ? date('d-m-Y H:i', strtotime($val->tgl_update_prod)) : '-';
+
+    	if ($spv_st === '1' || $spv_st === '2') {
+    		$cls = $spv_st === '1' ? 'badge-success' : 'badge-danger';
+    		$lbl = $spv_st === '1' ? 'Diverifikasi' : 'Revisi';
+    		$spv = '<a href="#" class="badge ' . $cls . ' btn-modal" data-type="detail_spv"'
+    		. ' data-uuid="' . $uuid . '"'
+    		. ' data-status="' . $lbl . '"'
+    		. ' data-nama="' . html_escape($val->nama_spv_lengkap ?? $val->nama_spv ?? '') . '"'
+    		. ' data-tgl="' . $tgl_spv . '"'
+    		. ' data-catatan="' . html_escape($val->catatan_spv ?? '') . '">SPV: ' . $lbl . '</a>';
+    	} else {
+    		$spv = '<span class="badge badge-secondary">SPV: Belum Diverifikasi</span>';
+    	}
+
+    	$prod = $prod_ok
+    	? '<a href="#" class="badge badge-success btn-modal" data-type="detail_produksi"'
+    	. ' data-uuid="' . $uuid . '"'
+    	. ' data-status="Disetujui"'
+    	. ' data-nama="' . html_escape($val->nama_produksi_lengkap ?? $val->nama_produksi ?? '') . '"'
+    	. ' data-tgl="' . $tgl_prod . '">Produksi: Disetujui</a>'
+    	: '<span class="badge badge-secondary">Produksi: Belum Disetujui</span>';
+
+    	$html_status = $prod . '<br>' . $spv;
 
 
+    	$datetime = new DateTime($val->date);
+    	$tanggal = $datetime->format('d-m-Y');
 
+    	if (empty($val->date_packing) || $val->date_packing == '0000-00-00') {
+    		$sudah_packing = false;
+    		$packing = '<span class="nilai-pill is-out"><i class="fas fa-times-circle mr-1"></i>Belum Dikemas</span>';
+    	} else {
+    		$sudah_packing = true;
+    		$tanggal_packing = date('d-m-Y', strtotime($val->date_packing));
+    		$time = !empty($val->pukul_packing) ? date('H:i', strtotime($val->pukul_packing)) : '-';
+
+    		$packing = '<span class="nilai-pill is-ok"><i class="fas fa-check-circle mr-1"></i>' . $tanggal_packing . ' / ' . $time . '</span>';
+    	}
+
+    	$action = '';
+    	if ((int) $val->is_audit === 1) {
+    		$action =
+    		'<a href="' . base_url('produksi/edit/' . $val->uuid) . '" ' .
+    		'class="btn btn-primary btn-icon-split" ' .
+    		'data-toggle="tooltip" title="Edit Data Audit">' .
+    		'<span class="icon"><i class="fas fa-edit"></i></span>' .
+    		'</a> ';
+    	} else {
+    		$action =
+    		'<a href="' . base_url('produksi/copy-to-audit/' . $val->uuid) . '" ' .
+    		'class="btn btn-primary btn-icon-split" ' .
+    		'data-toggle="tooltip" title="Edit Data Audit (auto-copy jika belum ada)">' .
+    		'<span class="icon"><i class="fas fa-edit"></i></span>' .
+    		'</a> ';
+    	}
+    	$nama_input = $val->nama_input ?? '-';
+    	return [
+    		$no,
+    		'<div>' . date('d-m-Y', strtotime($tanggal)) . '</div><small class="text-muted">Shift ' . html_escape($val->shift) . '</small>',
+    		html_escape($val->nama_produk),
+    		html_escape($val->kode_produksi),
+    		$packing,
+    		html_escape($nama_input),
+    		$html_status,
+    		$action
+    	];
+    }
+
+    public function get_audit_version($source_uuid)
+    {
+    	return $this->db
+    	->where('source_uuid', $source_uuid)
+    	->where('is_audit', 1)
+    	->get('mixing_active mixing')
+    	->row();
+    }
+
+    public function copy_to_audit($uuid)
+    {
+    	$item = $this->get_by_uuid($uuid);
+    	if (!$item) {
+    		return false;
+    	}
+
+    	if ((int) $item->is_audit === 1) {
+    		return $item;
+    	}
+
+    	$existing = $this->get_audit_version($item->uuid);
+    	if ($existing) {
+    		return $existing;
+    	}
+
+    // Copy seluruh data asli.
+    	$data = (array) $item;
+    	unset($data['id'], $data['nama_produk_asli']);
+    // Pastikan data JSON disimpan sebagai string JSON.
+    	$data['raw_mat'] = json_encode($item->raw_mat ?? []);
+    	$data['premix'] = json_encode($item->premix ?? []);
+
+    // Identitas baru untuk data audit.
+    	$data['uuid'] = Uuid::uuid4()->toString();
+    	$data['is_audit'] = 1;
+    	$data['source_uuid'] = $item->uuid;
+
+    	$this->db->insert('mixing', $data);
+
+    	if ($this->db->affected_rows() <= 0) {
+    		return false;
+    	}
+
+    	return $this->get_by_uuid($data['uuid']);
+    }
+
+    public function update_audit($uuid, $file_name = null)
+    {
+    // Pastikan hanya record audit yang diperbarui
+    	$audit = $this->db->select('labelisasi_karton')
+    	->where('uuid', $uuid)
+    	->where('is_audit', 1)
+    	->get('mixing')
+    	->row();
+
+    	if (!$audit) return false;
+
+    	$pukul = $this->input->post('pukul_packing');
+    	$pukul = !empty($pukul) ? date('H:i:s', strtotime($pukul)) : null;
+
+    	$data = [
+        // Data produksi
+    		'date'                 => $this->input->post('date'),
+    		'shift'                => $this->input->post('shift'),
+    		'nama_produk'          => $this->input->post('nama_produk'),
+    		'kode_produksi'        => $this->input->post('kode_produksi'),
+    		'hasil_mixing'         => $this->input->post('hasil_mixing'),
+    		'waktu_mulai_mixing'   => $this->input->post('waktu_mulai_mixing'),
+    		'waktu_selesai_mixing' => $this->input->post('waktu_selesai_mixing'),
+    		'sens_rasa'            => $this->input->post('sens_rasa'),
+    		'sens_aroma'           => $this->input->post('sens_aroma'),
+    		'sens_tekstur'         => $this->input->post('sens_tekstur'),
+    		'sens_warna'           => $this->input->post('sens_warna'),
+    		'catatan'              => $this->input->post('catatan'),
+
+        // Data packing
+    		'date_packing'         => $this->input->post('date_packing') ?: null,
+    		'shift_packing'        => $this->input->post('shift_packing') ?: null,
+    		'pukul_packing'        => $pukul,
+    		'kondisi_produk'       => $this->input->post('kondisi_produk'),
+    		'kondisi_seal'         => $this->input->post('kondisi_seal'),
+    		'jenis_packing'        => $this->input->post('jenis_packing'),
+    		'berat'                => $this->input->post('berat'),
+    		'berat_kotor_karton'   => $this->input->post('berat_kotor_karton'),
+    		'kondisi_seal_karton'  => $this->input->post('kondisi_seal_karton'),
+    		'labelisasi_karton'    => $file_name ?: $audit->labelisasi_karton
+    	];
+
+    // Simpan Premix
+    	$premix = [];
+    	$premix_nama  = $this->input->post('premix_nama') ?? [];
+    	$premix_kode  = $this->input->post('premix_kode') ?? [];
+    	$premix_berat = $this->input->post('premix_berat') ?? [];
+    	$premix_sens  = $this->input->post('premix_sens') ?? [];
+
+    	foreach ($premix_kode as $i => $kode) {
+    		$premix[] = [
+    			'nama'  => $premix_nama[$i] ?? '',
+    			'kode'  => $kode,
+    			'berat' => $premix_berat[$i] ?? '',
+    			'sens'  => $premix_sens[$i] ?? '',
+    		];
+    	}
+    	$data['premix'] = json_encode($premix);
+
+    // Simpan Raw Material
+    	$raw = [];
+    	$raw_nama  = $this->input->post('raw_nama') ?? [];
+    	$raw_kode  = $this->input->post('raw_kode') ?? [];
+    	$raw_berat = $this->input->post('raw_berat') ?? [];
+    	$raw_sens  = $this->input->post('raw_sens') ?? [];
+
+    	foreach ($raw_kode as $i => $kode) {
+    		$raw[] = [
+    			'nama'  => $raw_nama[$i] ?? '',
+    			'kode'  => $kode,
+    			'berat' => $raw_berat[$i] ?? '',
+    			'sens'  => $raw_sens[$i] ?? '',
+    		];
+    	}
+    	$data['raw_mat'] = json_encode($raw);
+
+    	return $this->db
+    	->where('uuid', $uuid)
+    	->where('is_audit', 1)
+    	->where('deleted_at IS NULL', null, false)
+    	->update('mixing', $data);
+    }
 }

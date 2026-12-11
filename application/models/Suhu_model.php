@@ -2,7 +2,6 @@
 date_default_timezone_set('Asia/Jakarta');
 use Ramsey\Uuid\Uuid;
 
-
 class Suhu_model extends CI_Model {
 	
 	public function rules()
@@ -16,24 +15,22 @@ class Suhu_model extends CI_Model {
 			[
 				'field' => 'shift',
 				'label' => 'Shift',
-				'rules' => 'required'
+				'rules' => 'required' 
 			],
 			[
-				'field' => 'pukul',
+				'field' => 'pukul', 
 				'label' => 'Pukul',
 				'rules' => 'required'
 			]
-		];
+		]; 
 	}
 
 	public function insert()
 	{
 		$uuid       = Uuid::uuid4()->toString();
-		$produksi_input = $this->session->userdata('produksi_input');
-		$nama_produksi = $produksi_input['nama_produksi'] ?? null;
 		$username   = $this->session->userdata('username');
-		$plant      = $this->session->userdata('plant');
-		$date       = $this->input->post('date');
+		$plant      = $this->session->userdata('plant'); 
+		$date       = $this->input->post('date'); 
 		$pukul      = $this->input->post('pukul');
 		$shift      = $this->input->post('shift');
 		$keterangan = $this->input->post('keterangan');
@@ -63,8 +60,8 @@ class Suhu_model extends CI_Model {
 			'lokasi'          => json_encode($lokasi),
 			'keterangan'      => $keterangan,
 			'catatan'         => $catatan,
-			'status_produksi' => '1',
-			'nama_produksi'   => $nama_produksi,
+			'status_produksi' => '0',
+			'nama_produksi'   => null,
 			'status_spv'      => '0',
 			'created_at'      => date('Y-m-d H:i:s')
 		];
@@ -107,308 +104,743 @@ class Suhu_model extends CI_Model {
 			'modified_at'     => date('Y-m-d H:i:s')
 		];
 
-		$this->db->where('uuid', $uuid);
-		$this->db->update('suhu', $data);
-		return $this->db->affected_rows() > 0;
+		$this->db->where('uuid', $uuid)->update('suhu', $data);
+		$ok = $this->db->affected_rows() > 0;
+		// kalau sebelumnya Revision, kembalikan ke Created agar SPV bisa verifikasi lagi
+		$this->db->where(['uuid' => $uuid, 'status_spv' => '2'])->update('suhu', ['status_spv' => '0', 'catatan_spv' => '']); 
+		return $ok;
 	}
 
-	public function rules_verifikasi()
-	{
-		return[
-			[
-				'field' => 'status_spv',
-				'label' => 'Date',
-				'rules' => 'required'
-			],
-			[
-				'field' => 'catatan_spv',
-				'label' => 'Notes'
-			]
+	// public function rules_verifikasi()
+	// {
+	// 	return[
+	// 		[
+	// 			'field' => 'status_spv',
+	// 			'label' => 'Date',
+	// 			'rules' => 'required'
+	// 		],
+	// 		[
+	// 			'field' => 'catatan_spv',
+	// 			'label' => 'Notes'
+	// 		]
 
-		];
-	}
+	// 	];
+	// }
 
 	public function verifikasi_update($uuid)
 	{
-
-		$nama_spv = $this->session->userdata('username');
-		$status_spv = $this->input->post('status_spv');
-		$catatan_spv = $this->input->post('catatan_spv');
-
-		$data = array(
-			'nama_spv' => $nama_spv,
-			'status_spv' => $status_spv,
-			'catatan_spv' => $catatan_spv,
-			'tgl_update_spv' => date("Y-m-d H:i:s")
-		);
-
-		$this->db->update('suhu', $data, array('uuid' => $uuid));
-		return($this->db->affected_rows() > 0) ? true :false;
-
+		$this->db->where('uuid', $uuid)
+		->where('status_produksi', '1')
+		->where_in('status_spv', ['0', ''])
+		->update('suhu', [
+			'nama_spv'       => $this->session->userdata('username'),
+			'status_spv'     => $this->input->post('status_spv'),
+			'catatan_spv'    => trim((string) $this->input->post('catatan_spv')),
+			'tgl_update_spv' => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows() > 0;
 	}
 
-	public function rules_diketahui()
+	public function approve_produksi($uuid)
 	{
-		return[
-			[
-				'field' => 'status_produksi',
-				'label' => 'Status',
-				'rules' => 'required'
-			],
-			[
-				'field' => 'catatan_produksi',
-				'label' => 'Notes'
-			]
+		$this->db->where('uuid', $uuid)
+		->where_in('status_produksi', ['0', ''])
+		->update('suhu', [
+			'status_produksi'     => '1',
+			'nama_produksi'       => $this->session->userdata('username'),
+			'tgl_update_produksi' => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows() > 0;
+	}
 
+	public function approve_multi($tanggal, $shift)
+	{
+		$this->db->where('DATE(date)', $tanggal)
+		->where('shift', $shift)
+		->where('is_audit', 0)
+		->where('deleted_at IS NULL', null, false)
+		->where_in('status_produksi', ['0', ''])
+		->update('suhu', [
+			'status_produksi'     => '1',
+			'nama_produksi'       => $this->session->userdata('username'),
+			'tgl_update_produksi' => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows();
+	}
+
+	public function verifikasi_multi($tanggal, $shift)
+	{
+		$this->db->where('DATE(date)', $tanggal)
+		->where('shift', $shift)
+		->where('is_audit', 0)
+		->where('deleted_at IS NULL', null, false)
+		->where('status_produksi', '1')
+		->where_in('status_spv', ['0', ''])
+		->update('suhu', [
+			'nama_spv'       => $this->session->userdata('username'),
+			'status_spv'     => '1',
+			'catatan_spv'    => '',
+			'tgl_update_spv' => date('Y-m-d H:i:s')
+		]);
+		return $this->db->affected_rows();
+	}
+
+	public function get_summary($tanggal = null, $shift = null)
+	{
+		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
+		$this->db->where('is_audit', 0);
+
+		if (!empty($tanggal)) {
+			$this->db->where('DATE(date)', $tanggal);
+		}
+		if (!empty($shift)) {
+			$this->db->where('shift', $shift);
+		}
+
+		$r = $this->db->get('suhu_active suhu')->row();
+
+		return [
+			'total'    => (int) $r->total,
+			'approved' => (int) $r->approved,
+			'verified' => (int) $r->verified
 		];
-	}
-
-	public function diketahui_update($uuid)
-	{
-
-		$nama_produksi = $this->session->userdata('username');
-		$status_produksi = $this->input->post('status_produksi');
-		$catatan_produksi = $this->input->post('catatan_produksi');
-
-		$data = array(
-			'nama_produksi' => $nama_produksi,
-			'status_produksi' => $status_produksi,
-			'catatan_produksi' => $catatan_produksi,
-			'tgl_update_produksi' => date("Y-m-d H:i:s")
-		);
-
-		$this->db->update('suhu', $data, array('uuid' => $uuid));
-		return($this->db->affected_rows() > 0) ? true :false;
-
 	}
 
 	public function get_all()
 	{
+		$this->db->where('is_audit', 0);
 		$this->db->order_by('created_at', 'DESC');
-		$data = $this->db->get('suhu')->result();
-		return $data;
+		return $this->db->get('suhu_active suhu')->result();
 	}
 
 	public function get_by_uuid($uuid)
 	{
-		$data = $this->db->get_where('suhu', array('uuid' => $uuid))->row();
-		return $data;
+		return $this->db->get_where('suhu_active suhu', array('uuid' => $uuid))->row();
 	}
 
-	public function get_by_uuid_suhu($uuid_array)
-	{
-		if (empty($uuid_array)) {
-			return false; 
-		}
-		log_message('debug', 'Array UUID yang diterima: ' . print_r($uuid_array, true));
-
-		$this->db->where_in('uuid', $uuid_array);
-		$query = $this->db->get('suhu');
-
-		log_message('debug', 'Query yang dijalankan: ' . $this->db->last_query());
-
-		if ($query->num_rows() > 0) {
-			return $query->result(); 
-		}	
-		return false;  
-	}
-
-	public function get_by_uuid_suhu_verif($uuid_array)
-	{
-		$this->db->select('nama_spv, tgl_update_spv, username, date, nama_produksi, status_produksi, tgl_update_produksi, shift');
-		$this->db->where_in('uuid', $uuid_array);
-		$this->db->order_by('tgl_update_spv', 'DESC');   
-		$this->db->limit(1);  
-		$query = $this->db->get('suhu');
-
-		$data_suhu = $query->row();  
-		return $data_suhu; 
-	}
-
-	public function get_suhu_by_plant()
-	{
-		$this->db->order_by('created_at', 'DESC');
-		$plant = $this->session->userdata('plant');
-		return $this->db->get_where('suhu', ['plant' => $plant])->result();
-	}
-
-	public function delete_by_uuid($uuid)
-	{
-		$this->db->where('uuid', $uuid);
-		return $this->db->delete('suhu');
-	}
-	public function get_by_date($tanggal)
-	{
-		$this->db->where('DATE(date)', $tanggal);
-		$this->db->order_by('pukul', 'ASC'); 
-		return $this->db->get('suhu')->result();
-	}
-
-	public function get_by_date_verif($tanggal)
-	{
-		$this->db->where('DATE(date)', $tanggal);
-		$this->db->order_by('pukul', 'ASC'); 
-		$query = $this->db->get('suhu');
-		$result = $query->result();
-
-		return !empty($result) ? $result[0] : null;
-	}
-
-	public function get_by_date_and_plant($tanggal, $plant)
-	{
-		if ($plant === '651ac623-5e48-44cc-b2f6-5d622603f53c') {
-			$this->db->where_in('lokasi', [
-				"Ruang Produksi", "Gudang Premix", "Gudang Raw Material",
-				"Gudang Finish Good", "Proofing Room", "Aging Room 1",
-				"Aging Room 2", "Ruang Produksi (Bubble)"
-			]);
-		} else {
-			$this->db->where_in('lokasi', [
-				"Ruang Pengayakan", "Ruang RM", "Chiller 1", "Chiller 2", "Chiller 3",
-				"Chiller 4", "Chiller 5", "Chiller 6", "Ruang Mixing", "Area Baking",
-				"Area Cutting & Grinding", "Ruang Aging", "Area Packing"
-			]);
-		}
-		$this->db->where('date', $tanggal);
-		return $this->db->get('suhu')->result();
-	}
-
-	public function get_by_date_and_plant_pdf($tanggal, $plant_uuid)
-	{
-		$this->db->where('DATE(date)', $tanggal);
-		$this->db->where('plant', $plant_uuid);
-		return $this->db->get('suhu')->result();
-	}
-
-	public function get_by_date_verif_and_plant($tanggal, $plant_uuid)
-	{
-		$this->db->where('DATE(date)', $tanggal);
-		$this->db->where('plant', $plant_uuid);
-		return $this->db->get('suhu')->row();
-	}
-
-	public function get_suhu_per_jam($tanggal = null)
-	{
-		if (!$tanggal) {
-			$tanggal = date('Y-m-d');
-		}
-
-		$this->db->select('pukul, lokasi, suhu, rh');
-		$this->db->from('suhu');
-		$this->db->where('date', $tanggal);
-		$this->db->order_by('pukul', 'ASC');
-		return $this->db->get()->result();
-	}
-
-	public function get_jam_labels()
+	public function get_suhu_hari_ini() 
 	{
 		$today = date('Y-m-d');
-		$this->db->select('jam');
-		$this->db->where('tanggal', $today);
-		$this->db->group_by('jam');
-		$this->db->order_by('jam');
-		$query = $this->db->get('data_suhu');
-		return array_column($query->result_array(), 'jam');
-	}
-
-	public function get_suhu($lokasi)
-	{
-		$today = date('Y-m-d');
-		$this->db->select('suhu');
-		$this->db->where('tanggal', $today);
-		$this->db->where('lokasi', $lokasi);
-		$this->db->order_by('jam');
-		$query = $this->db->get('data_suhu');
-		return array_column($query->result_array(), 'suhu');
-	}
-
-	public function get_rh($lokasi)
-	{
-		$today = date('Y-m-d');
-		$this->db->select('rh');
-		$this->db->where('tanggal', $today);
-		$this->db->where('lokasi', $lokasi);
-		$this->db->order_by('jam');
-		$query = $this->db->get('data_suhu');
-		return array_column($query->result_array(), 'rh');
-	}
-
-    // 🔥 Ambil data suhu hari ini
-	public function get_suhu_hari_ini() {
-		$today = date('Y-m-d');
-
 		$rows = $this->db->select('lokasi, pukul')
-		->from('suhu')
+		->from('suhu_active suhu')
+		->where('is_audit', 0)
 		->where('DATE(date)', $today)
 		->order_by('id', 'ASC')
 		->get()
 		->result();
-
 		return $this->format_suhu_data($rows);
 	}
 
-    // 🔥 Ambil data suhu berdasarkan tanggal filter
-	public function get_suhu_by_date($tanggal) {
+	public function get_suhu_by_date($tanggal) 
+	{
 		$rows = $this->db->select('lokasi, pukul')
-		->from('suhu')
+		->from('suhu_active suhu')
+		->where('is_audit', 0)
 		->where('DATE(date)', $tanggal)
 		->order_by('id', 'ASC')
 		->get()
 		->result();
-
 		return $this->format_suhu_data($rows);
 	}
 
-    // 🔥 Fungsi bantu untuk format data chart
 	private function format_suhu_data($rows) {
-		$suhu_produksi = [];
-		$suhu_fg = [];
-		$rh_produksi = [];
-		$rh_fg = [];
 		$labels = [];
+		$suhu_produksi = $rh_produksi = [];
+		$suhu_gudang   = $rh_gudang   = [];
+		$suhu_packing  = $rh_packing  = [];
 
 		foreach ($rows as $row) {
-            $jam = date('H:i', strtotime($row->pukul)); // jam jadi label
-            $labels[] = $jam;
+			$lokasi_data = json_decode($row->lokasi, true);
+			if (!is_array($lokasi_data)) continue; 
 
-            $lokasi_data = json_decode($row->lokasi, true);
-            if (!$lokasi_data) continue;
+			$labels[] = date('H:i', strtotime($row->pukul));
 
-            // Default nilai null agar array tetap sejajar
-            $val_suhu_produksi = null;
-            $val_rh_produksi   = null;
-            $val_suhu_fg       = null;
-            $val_rh_fg         = null;
+			$v = [
+				'produksi' => ['suhu' => null, 'rh' => null],
+				'gudang'   => ['suhu' => null, 'rh' => null],
+				'packing'  => ['suhu' => null, 'rh' => null],
+			];
 
-            foreach ($lokasi_data as $lok) {
-            	$lokasi = strtolower($lok['nama']);
+			foreach ($lokasi_data as $lok) {
+				$nama = strtolower($lok['nama'] ?? '');
+				$suhu = isset($lok['suhu']) && $lok['suhu'] !== '' ? (float) $lok['suhu'] : null;
+				$rh   = isset($lok['rh'])   && $lok['rh']   !== '' ? (float) $lok['rh']   : null;
 
-            	if (strpos($lokasi, 'produksi') !== false) {
-            		$val_suhu_produksi = (float) $lok['suhu'];
-            		$val_rh_produksi   = (float) $lok['rh'];
-            	} elseif (
-            		strpos($lokasi, 'gudang') !== false ||
-            		strpos($lokasi, 'fg') !== false ||
-            		strpos($lokasi, 'finish') !== false
-            	) {
-            		$val_suhu_fg = (float) $lok['suhu'];
-            		$val_rh_fg   = (float) $lok['rh'];
-            	}
-            }
+				if (strpos($nama, 'packing') !== false) {
+					$area = 'packing';
+				} elseif (strpos($nama, 'produksi') !== false) {
+					$area = 'produksi';
+				} elseif (strpos($nama, 'gudang') !== false || strpos($nama, 'fg') !== false || strpos($nama, 'finish') !== false) {
+					$area = 'gudang';
+				} else {
+					continue;
+				}
 
-            $suhu_produksi[] = $val_suhu_produksi;
-            $rh_produksi[]   = $val_rh_produksi;
-            $suhu_fg[]       = $val_suhu_fg;
-            $rh_fg[]         = $val_rh_fg;
-        }
+				$v[$area]['suhu'] = $suhu;
+				$v[$area]['rh']   = $rh;
+			}
 
-        return [
-        	'labels'        => $labels,
-        	'suhu_produksi' => $suhu_produksi,
-        	'suhu_fg'       => $suhu_fg,
-        	'rh_produksi'   => $rh_produksi,
-        	'rh_fg'         => $rh_fg
-        ];
+			$suhu_produksi[] = $v['produksi']['suhu'];
+			$rh_produksi[]   = $v['produksi']['rh'];
+			$suhu_gudang[]   = $v['gudang']['suhu'];
+			$rh_gudang[]     = $v['gudang']['rh'];
+			$suhu_packing[]  = $v['packing']['suhu'];
+			$rh_packing[]    = $v['packing']['rh'];
+		}
+
+		return [
+			'labels'        => $labels,
+			'suhu_produksi' => $suhu_produksi,
+			'rh_produksi'   => $rh_produksi,
+			'suhu_gudang'   => $suhu_gudang,
+			'rh_gudang'     => $rh_gudang,
+			'suhu_packing'  => $suhu_packing,
+			'rh_packing'    => $rh_packing,
+        // alias lama, kalau ada halaman lain yang masih memakainya
+			'suhu_fg'       => $suhu_gudang,
+			'rh_fg'         => $rh_gudang,
+		];
+	}
+
+	public function delete_by_uuid($uuid)
+	{
+		$this->db->group_start()
+		->where('uuid', $uuid)
+        ->or_where('source_uuid', $uuid)   // sekalian salinan audit
+        ->group_end()
+        ->where('deleted_at IS NULL', null, false)
+        ->update('suhu', ['deleted_at' => date('Y-m-d H:i:s')]);
+
+        return $this->db->affected_rows() > 0;
+    }
+
+    public function restore($uuid)
+    {
+    	$this->db->group_start()
+    	->where('uuid', $uuid)
+    	->or_where('source_uuid', $uuid) // sekalian salinan audit
+    	->group_end()
+    	->where('deleted_at IS NOT NULL', null, false)
+    	->update('suhu', ['deleted_at' => null]);
+
+    	return $this->db->affected_rows() > 0;
+    }
+
+    public function get_by_date($tanggal, $audit = false)
+    {
+    	if (empty($tanggal)) {
+    		return false;
+    	} 
+
+    	$this->db->where('DATE(date)', $tanggal);
+    	if ($audit) {
+    		$this->db->group_start();
+    		$this->db->where('is_audit', 1);
+    		$this->db->or_group_start();
+    		$this->db->where('is_audit', 0);
+    		$this->db->where("NOT EXISTS 
+    			(SELECT 1 FROM suhu_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = suhu.uuid)", NULL, FALSE);
+    		$this->db->group_end();
+    		$this->db->group_end();
+    	} else {
+    		$this->db->where('is_audit', 0);
+    	}
+
+    	$this->db->order_by('pukul', 'ASC');
+    	return $this->db->get('suhu_active suhu')->result();
+    }
+
+    public function get_by_date_verif($tanggal, $audit = false)
+    {
+    	if (empty($tanggal)) {
+    		return null;
+    	}
+
+    	$this->db->where('DATE(suhu.date)', $tanggal);
+
+    	if ($audit) {
+    		$this->db->group_start();
+    		$this->db->where('suhu.is_audit', 1);
+    		$this->db->or_group_start();
+    		$this->db->where('suhu.is_audit', 0);
+    		$this->db->where("NOT EXISTS (SELECT 1 FROM suhu_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = suhu.uuid)", NULL, FALSE);
+    		$this->db->group_end();
+    		$this->db->group_end();
+    	} else {
+    		$this->db->where('suhu.is_audit', 0);
+    	}
+
+    	$this->db->order_by('suhu.pukul', 'ASC');
+    	$query = $this->db->get('suhu_active suhu');
+    	$result = $query->result();
+
+    	return !empty($result) ? $result[0] : null;
+    }
+
+	// untuk fitur audit
+    private $audit_mode = false;
+
+    public function set_audit_mode($status = false)
+    {
+    	$this->audit_mode = $status;
+    }
+
+    // fitur restore data deleted
+    private $trash_mode = false;
+
+    public function set_trash_mode($status = false)
+    {
+    	$this->trash_mode = $status;
+    }
+
+	// SSR DATATABLES
+    private $column_order = [null, 'date', 'pukul', null, null, 'keterangan', 'status_spv', null];
+    private $column_search = ['shift', 'lokasi', 'keterangan', 'nama_spv'];
+
+    private function _datatables_query($tanggal = null, $search = null)
+    {
+    	$this->db->from($this->trash_mode ? 'suhu' : 'suhu_active suhu');
+
+    	$this->db->select('suhu.*, pegawai.nama AS nama_input, pspv.nama AS nama_spv_lengkap, pprod.nama AS nama_produksi_lengkap');
+    	$this->db->join('pegawai', 'pegawai.username = suhu.username', 'left');
+    	$this->db->join('pegawai pspv', 'pspv.username = suhu.nama_spv', 'left');
+    	$this->db->join('pegawai pprod', 'pprod.username = suhu.nama_produksi', 'left');
+
+    	if (!empty($tanggal)) {
+    		$this->db->where('DATE(date)', $tanggal);
+    	}
+
+    	if (!empty($search)) {
+    		$this->db->group_start();
+
+    		foreach ($this->column_search as $i => $col) {
+    			if ($i === 0) {
+    				$this->db->like($col, $search);
+    			} else {
+    				$this->db->or_like($col, $search);
+    			}
+    		}
+
+    		$this->db->group_end();
+    	}
+
+    	if ($this->trash_mode) {
+    		// hanya data real yang terhapus (salinan audit ikut otomatis)
+    		$this->db->where('suhu.deleted_at IS NOT NULL', null, false);
+    		$this->db->where('suhu.is_audit', 0);
+    	} elseif ($this->audit_mode) {
+    		$this->db->group_start();
+    		$this->db->where('is_audit', 1);
+    		$this->db->or_group_start();
+    		$this->db->where('is_audit', 0);
+    		$this->db->where("NOT EXISTS 
+    			(SELECT 1 FROM suhu_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = suhu.uuid)", NULL, FALSE);
+    		$this->db->group_end();
+    		$this->db->group_end();
+    	} else {
+		// Halaman normal hanya data Real
+    		$this->db->where('is_audit', 0);
+    	}
+    }
+
+    public function count_all()
+    {
+    	if ($this->trash_mode) {
+    		$this->db->where('deleted_at IS NOT NULL', null, false);
+    		$this->db->where('is_audit', 0);
+    		return $this->db->count_all_results('suhu');
+    	} elseif ($this->audit_mode) {
+    		$this->db->where("
+    			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM suhu_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = suhu.uuid)))", NULL, FALSE);
+    	} else {
+    		$this->db->where('is_audit', 0);
+    	}
+
+    	return $this->db->count_all_results('suhu_active suhu');
+    }
+    public function count_filtered($tanggal = null, $search = null)
+    {
+    	$this->_datatables_query($tanggal, $search);
+    	return $this->db->count_all_results();
+    }
+
+    public function get_datatables($tanggal = null, $search = null, $order_idx = null, $order_dir = 'desc', $start = 0, $length = 10)
+    {
+    	$this->_datatables_query($tanggal, $search);
+
+    	if (!empty($tanggal)) {
+    		$this->db->where('DATE(date)', $tanggal);
+    	}
+
+    	$shift = $this->input->post('shift');
+    	if (!empty($shift)) {
+    		$this->db->where('shift', $shift);
+    	}
+
+    	if ($order_idx !== null && isset($this->column_order[$order_idx]) && $this->column_order[$order_idx] !== null) {
+    		$dir = strtolower($order_dir) === 'asc' ? 'ASC' : 'DESC';
+    		$this->db->order_by($this->column_order[$order_idx], $dir);
+    	} else {
+    		$this->db->order_by('date', 'DESC');
+    		$this->db->order_by('TIME(pukul)', 'DESC', false);
+    		$this->db->order_by('created_at', 'DESC');
+    	}
+
+    	if ((int) $length !== -1) {
+    		$this->db->limit((int) $length, (int) $start);
+    	}
+
+    	return $this->db->get()->result();
+    }
+
+    public function format_trash_row($val, $no, $options = [])
+    {
+    	$lokasi_data = json_decode($val->lokasi, true);
+
+// Standar per lokasi: [min, max]
+    	$standar = [
+    		'Ruang Produksi'     => ['suhu' => [20, 30], 'rh' => [40, 70]],
+    		'Area Packing'       => ['suhu' => [20, 30], 'rh' => [40, 70]],
+    		'Gudang Finish Good' => ['suhu' => [28, 36], 'rh' => [40, 80]],
+    	];
+
+    	$pill = function ($nilai, $unit, $range) {
+    		$out   = $range && is_numeric($nilai) && ($nilai < $range[0] || $nilai > $range[1]);
+    		$cls   = $out ? ' is-out' : '';
+    		$title = $out ? ' title="Di luar standar (' . $range[0] . ' - ' . $range[1] . ' ' . $unit . ')"' : '';
+    		return '<span class="nilai-pill' . $cls . '"' . $title . '>' . html_escape($nilai) . ' ' . $unit . '</span>';
+    	};
+
+    	if (is_array($lokasi_data)) {
+    		$html_lokasi = '';
+    		$html_suhu   = '';
+    		foreach ($lokasi_data as $item) {
+    			$nama = isset($item['nama']) ? $item['nama'] : '-';
+    			$suhu = isset($item['suhu']) ? $item['suhu'] : '-';
+    			$rh   = isset($item['rh']) ? $item['rh'] : '-';
+    			$std  = isset($standar[$nama]) ? $standar[$nama] : ['suhu' => null, 'rh' => null];
+
+    			$html_lokasi .= '<div class="nilai-row"><i class="fas fa-map-marker-alt lokasi-icon"></i>' . html_escape($nama) . '</div>';
+    			$html_suhu   .= '<div class="nilai-row">' . $pill($suhu, '&deg;C', $std['suhu']) . $pill($rh, '%', $std['rh']) . '</div>';
+    		}
+    	} else {
+    		$html_lokasi = '<em>Format lokasi tidak valid</em>';
+    		$html_suhu   = '<em>-</em>';
+    	}
+
+    	$action = '<a href="' . base_url('suhu/restore/' . $val->uuid) . '" class="btn btn-success btn-icon-split" '
+    	. 'onclick="return confirm(\'Pulihkan data ini?\')"><span class="text">Restore</span></a>';
+
+    	$nama_input = $val->nama_input ?? '-';
+
+    	return [
+    		$no,
+    		'<div>' . date('d-m-Y', strtotime($val->date)) . '</div><small class="text-muted">Shift ' . html_escape($val->shift) . '</small>',
+    		date('H:i', strtotime($val->pukul)),
+    		$html_lokasi,
+    		$html_suhu,
+    		html_escape($nama_input),
+    		date('d-m-Y H:i', strtotime($val->deleted_at)),
+    		$action
+    	];
+    }
+
+    public function format_datatable_row($val, $no, $options = [])
+    {
+    	$lokasi_data = json_decode($val->lokasi, true);
+
+// Standar per lokasi: [min, max]
+    	$standar = [
+    		'Ruang Produksi'     => ['suhu' => [20, 30], 'rh' => [40, 70]],
+    		'Area Packing'       => ['suhu' => [20, 30], 'rh' => [40, 70]],
+    		'Gudang Finish Good' => ['suhu' => [28, 36], 'rh' => [40, 80]],
+    	];
+
+    	$pill = function ($nilai, $unit, $range) {
+    		$out   = $range && is_numeric($nilai) && ($nilai < $range[0] || $nilai > $range[1]);
+    		$cls   = $out ? ' is-out' : '';
+    		$title = $out ? ' title="Di luar standar (' . $range[0] . ' - ' . $range[1] . ' ' . $unit . ')"' : '';
+    		return '<span class="nilai-pill' . $cls . '"' . $title . '>' . html_escape($nilai) . ' ' . $unit . '</span>';
+    	};
+
+    	if (is_array($lokasi_data)) {
+    		$html_lokasi = '';
+    		$html_suhu   = '';
+
+    		foreach ($lokasi_data as $item) {
+    			$nama = isset($item['nama']) ? $item['nama'] : '-';
+    			$suhu = isset($item['suhu']) ? $item['suhu'] : '-';
+    			$rh   = isset($item['rh']) ? $item['rh'] : '-';
+    			$std  = isset($standar[$nama]) ? $standar[$nama] : ['suhu' => null, 'rh' => null];
+
+    			$html_lokasi .= '<div class="nilai-row">'
+    			. '<i class="fas fa-map-marker-alt lokasi-icon"></i>'
+    			. html_escape($nama)
+    			. '</div>';
+
+    			$html_suhu .= '<div class="nilai-row">'
+    			. $pill($suhu, '&deg;C', $std['suhu'])
+    			. $pill($rh, '%', $std['rh'])
+    			. '</div>';
+    		}
+    	} else {
+    		$html_lokasi = '<em>Format lokasi tidak valid</em>';
+    		$html_suhu   = '<em>-</em>';
+    	}
+
+    	$uuid    = $val->uuid;
+    	$spv_st  = (string) $val->status_spv;
+    	$prod_ok = ((string) $val->status_produksi === '1');
+
+    	$tgl_spv  = !empty($val->tgl_update_spv) ? date('d-m-Y H:i', strtotime($val->tgl_update_spv)) : '-';
+    	$tgl_prod = !empty($val->tgl_update_produksi) ? date('d-m-Y H:i', strtotime($val->tgl_update_produksi)) : '-';
+
+    // kolom status (data detail dibawa lewat data-*)
+    	if ($spv_st === '1' || $spv_st === '2') {
+    		$cls = $spv_st === '1' ? 'badge-success' : 'badge-danger';
+    		$lbl = $spv_st === '1' ? 'Diverifikasi' : 'Revisi';
+    		$spv = '<a href="#" class="badge ' . $cls . ' btn-modal" data-type="detail_spv"'
+    		. ' data-uuid="' . $uuid . '"'
+    		. ' data-status="' . $lbl . '"'
+    		. ' data-nama="' . html_escape($val->nama_spv_lengkap ?? $val->nama_spv ?? '') . '"'
+    		. ' data-tgl="' . $tgl_spv . '"'
+    		. ' data-catatan="' . html_escape($val->catatan_spv ?? '') . '">SPV: ' . $lbl . '</a>';
+    	} else {
+    		$spv = '<span class="badge badge-secondary">SPV: Belum Diverifikasi</span>';
+    	}
+
+    	$prod = $prod_ok
+    	? '<a href="#" class="badge badge-success btn-modal" data-type="detail_produksi"'
+    	. ' data-uuid="' . $uuid . '"'
+    	. ' data-status="Disetujui"'
+    	. ' data-nama="' . html_escape($val->nama_produksi_lengkap ?? $val->nama_produksi ?? '') . '"'
+    	. ' data-tgl="' . $tgl_prod . '">Produksi: Disetujui</a>'
+    	: '<span class="badge badge-secondary">Produksi: Belum Disetujui</span>';
+
+    	$status = $prod . '<br>' . $spv;
+
+		// Kolom Action
+    	$action = '';
+    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    		$action .= '<a href="' . base_url('suhu/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
+    	}
+
+    	if (can_access('can access delete button')) {
+    		$action .= '<a href="' . base_url('suhu/delete/' . $uuid) . '" class="btn btn-danger btn-sm mr-1" title="Hapus" onclick="return confirm(\'Yakin ingin menghapus data ini?\')"><i class="fas fa-trash"></i></a>';
+    	}
+
+    	if (can_access('can access detail')) {
+    		$action .= '<a href="' . base_url('suhu/detail/' . $uuid) . '" class="btn btn-info btn-sm btn-detail mr-1" title="Detail"><i class="fas fa-eye"></i></a>';
+    	}
+
+    	if (can_access('can access approve button') && !$prod_ok) {
+    		$action .= '<button type="button" class="btn btn-success btn-sm mr-1 btn-modal" data-type="form_produksi" data-uuid="' . $uuid . '" title="Setujui"><i class="fas fa-check"></i></button>';
+    	}
+
+    	if (can_access('can access verify button')) {
+    		if (in_array($spv_st, ['0', ''], true)) {
+    			if ($prod_ok) {
+    				$action .= '<button type="button" class="btn btn-success btn-sm btn-modal" data-type="form_spv" data-uuid="' . $uuid . '" title="Verifikasi"><i class="fas fa-clipboard-check"></i></button>';
+    			} else {
+    				$action .= '<div class="small text-info mt-1"><i class="fas fa-info-circle"></i> Menunggu Disetujui Produksi</div>';
+    			}
+    		}
+    	}
+
+    	$nama_input = $val->nama_input ?? '-';
+
+    	return [
+    		$no,
+    		'<div>' . date('d-m-Y', strtotime($val->date)) . '</div><small class="text-muted">Shift ' . html_escape($val->shift) . '</small>',
+    		date('H:i', strtotime($val->pukul)),
+    		$html_lokasi,
+    		$html_suhu,
+    		html_escape($nama_input),
+    		$status,
+    		$action
+    	];
+    }
+
+    public function format_audit_datatable_row($val, $no, $options = [])
+    {
+    	$tanggal = !empty($val->date) ? date('d-m-Y', strtotime($val->date)) : '-';
+    	$pukul = !empty($val->pukul) ? date('H:i', strtotime($val->pukul)) : '-';
+
+    	$lokasi_data = json_decode($val->lokasi, true);
+
+// Standar per lokasi: [min, max]
+    	$standar = [
+    		'Ruang Produksi'     => ['suhu' => [20, 30], 'rh' => [40, 70]],
+    		'Area Packing'       => ['suhu' => [20, 30], 'rh' => [40, 70]],
+    		'Gudang Finish Good' => ['suhu' => [28, 36], 'rh' => [40, 80]],
+    	];
+
+    	$pill = function ($nilai, $unit, $range) {
+    		$out   = $range && is_numeric($nilai) && ($nilai < $range[0] || $nilai > $range[1]);
+    		$cls   = $out ? ' is-out' : '';
+    		$title = $out ? ' title="Di luar standar (' . $range[0] . ' - ' . $range[1] . ' ' . $unit . ')"' : '';
+    		return '<span class="nilai-pill' . $cls . '"' . $title . '>' . html_escape($nilai) . ' ' . $unit . '</span>';
+    	};
+
+    	if (is_array($lokasi_data)) {
+    		$html_lokasi = '';
+    		$html_suhu   = '';
+    		foreach ($lokasi_data as $item) {
+    			$nama = isset($item['nama']) ? $item['nama'] : '-';
+    			$suhu = isset($item['suhu']) ? $item['suhu'] : '-';
+    			$rh   = isset($item['rh']) ? $item['rh'] : '-';
+    			$std  = isset($standar[$nama]) ? $standar[$nama] : ['suhu' => null, 'rh' => null];
+
+    			$html_lokasi .= '<div class="nilai-row"><i class="fas fa-map-marker-alt lokasi-icon"></i>' . html_escape($nama) . '</div>';
+    			$html_suhu   .= '<div class="nilai-row">' . $pill($suhu, '&deg;C', $std['suhu']) . $pill($rh, '%', $std['rh']) . '</div>';
+    		}
+    	} else {
+    		$html_lokasi = '<em>Format lokasi tidak valid</em>';
+    		$html_suhu   = '<em>-</em>';
+    	}
+
+    	$last_updated = !empty($val->modified_at) ? date('H:i - d/m/Y', strtotime($val->modified_at)) : '-';
+
+    // status: sama dengan index
+    	$uuid    = $val->uuid;
+    	$spv_st  = (string) $val->status_spv;
+    	$prod_ok = ((string) $val->status_produksi === '1');
+
+    	$tgl_spv  = !empty($val->tgl_update_spv) ? date('d-m-Y H:i', strtotime($val->tgl_update_spv)) : '-';
+    	$tgl_prod = !empty($val->tgl_update_produksi) ? date('d-m-Y H:i', strtotime($val->tgl_update_produksi)) : '-';
+
+    	if ($spv_st === '1' || $spv_st === '2') {
+    		$cls = $spv_st === '1' ? 'badge-success' : 'badge-danger';
+    		$lbl = $spv_st === '1' ? 'Diverifikasi' : 'Revisi';
+    		$spv = '<a href="#" class="badge ' . $cls . ' btn-modal" data-type="detail_spv"'
+    		. ' data-uuid="' . $uuid . '"'
+    		. ' data-status="' . $lbl . '"'
+    		. ' data-nama="' . html_escape($val->nama_spv_lengkap ?? $val->nama_spv ?? '') . '"'
+    		. ' data-tgl="' . $tgl_spv . '"'
+    		. ' data-catatan="' . html_escape($val->catatan_spv ?? '') . '">SPV: ' . $lbl . '</a>';
+    	} else {
+    		$spv = '<span class="badge badge-secondary">SPV: Belum Diverifikasi</span>';
+    	}
+
+    	$prod = $prod_ok
+    	? '<a href="#" class="badge badge-success btn-modal" data-type="detail_produksi"'
+    	. ' data-uuid="' . $uuid . '"'
+    	. ' data-status="Disetujui"'
+    	. ' data-nama="' . html_escape($val->nama_produksi_lengkap ?? $val->nama_produksi ?? '') . '"'
+    	. ' data-tgl="' . $tgl_prod . '">Produksi: Disetujui</a>'
+    	: '<span class="badge badge-secondary">Produksi: Belum Disetujui</span>';
+
+    	$html_status = $prod . '<br>' . $spv;
+
+    	$action = '';
+    	if ((int) $val->is_audit === 1) {
+    		$action =
+    		'<a href="' . base_url('suhu/edit/' . $val->uuid) . '" ' .
+    		'class="btn btn-primary btn-icon-split" ' .
+    		'data-toggle="tooltip" title="Edit Data Audit">' .
+    		'<span class="icon"><i class="fas fa-edit"></i></span>' .
+    		'</a> ';
+    	} else {
+    		$action =
+    		'<a href="' . base_url('suhu/copy-to-audit/' . $val->uuid) . '" ' .
+    		'class="btn btn-primary btn-icon-split" ' .
+    		'data-toggle="tooltip" title="Edit Data Audit (auto-copy jika belum ada)">' .
+    		'<span class="icon"><i class="fas fa-edit"></i></span>' .
+    		'</a> ';
+    	}
+
+    	$nama_input = $val->nama_input ?? '-';
+
+    	return [
+    		$no,
+    		'<div>' . date('d-m-Y', strtotime($val->date)) . '</div><small class="text-muted">Shift ' . html_escape($val->shift) . '</small>',
+    		$pukul,
+    		$html_lokasi,
+    		$html_suhu,
+    		html_escape($nama_input),
+    		$html_status,
+    		$action
+    	];
+    }
+
+    public function get_audit_version($source_uuid)
+    {
+    	return $this->db
+    	->where('source_uuid', $source_uuid)
+    	->where('is_audit', 1)
+    	->get('suhu_active suhu')
+    	->row();
+    }
+
+    public function copy_to_audit($uuid)
+    {
+    	$item = $this->get_by_uuid($uuid);
+    	if (!$item) {
+    		return false;
+    	}
+
+    	if ((int) $item->is_audit === 1) {
+    		return $item;
+    	}
+
+    	$existing = $this->get_audit_version($item->uuid);
+    	if ($existing) {
+    		return $existing;
+    	}
+
+		// Copy seluruh data asli.
+    	$data = (array) $item;
+		// ID adalah AUTO_INCREMENT, jadi jangan ikut dicopy.
+    	unset($data['id']);
+		// Identitas baru untuk data audit.
+    	$data['uuid'] = Uuid::uuid4()->toString();
+    	$data['is_audit'] = 1;
+    	$data['source_uuid'] = $item->uuid;
+
+    	$this->db->insert('suhu', $data);
+    	if ($this->db->affected_rows() <= 0) {
+    		return false;
+    	}
+
+    	return $this->get_by_uuid($data['uuid']);
+    }
+
+    public function update_audit($uuid)
+    {
+    	$date       = $this->input->post('date');
+    	$pukul      = $this->input->post('pukul');
+    	$shift      = $this->input->post('shift');
+    	$keterangan = $this->input->post('keterangan');
+    	$catatan    = $this->input->post('catatan');
+    	$lokasi_raw = $this->input->post('lokasi'); 
+    	$lokasi = [];
+
+    	foreach ($lokasi_raw as $lok) {
+    		$parts = explode('|', $lok);
+    		if (count($parts) === 3) {
+    			$lokasi[] = [
+    				'nama' => $parts[0],
+    				'suhu' => $parts[1],
+    				'rh'   => $parts[2]
+    			];
+    		}
+    	}
+
+    	$data = [
+    		'date'            => $date,
+    		'pukul'           => $pukul,
+    		'shift'           => $shift,
+    		'lokasi'          => json_encode($lokasi),
+    		'keterangan'      => $keterangan,
+    		'catatan'         => $catatan
+    	];
+
+    	$this->db
+    	->where('uuid', $uuid)
+    	->where('is_audit', 1)
+    	->update('suhu', $data);
+
+    	return $this->db->affected_rows() > 0;
     }
 
 }
