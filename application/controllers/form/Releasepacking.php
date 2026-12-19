@@ -23,7 +23,7 @@ class Releasepacking extends CI_Controller {
 		} 
 	}
 
-	public function index()
+	public function index() 
 	{
 		if ($this->input->method() === 'post') {
 			return $this->datatable_ssr->run($this->releasepacking_model, 'format_datatable_row');
@@ -101,8 +101,9 @@ class Releasepacking extends CI_Controller {
 		if ($this->form_validation->run() == TRUE) {
 			if ((int) $releasepacking->is_audit === 1) {
 				$update = $this->releasepacking_model->update_audit($uuid);
-				$success_msg = 'Data Audit Release Packing berhasil di Update';
-				$error_msg = 'Data Audit Release Packing gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Data Releasae Packing berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Data Releasae Packing gagal di Update';
 			} else {
 				$update = $this->releasepacking_model->update($uuid);
 				$success_msg = 'Data Release Packing berhasil di Update';
@@ -115,7 +116,7 @@ class Releasepacking extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ((int) $releasepacking->is_audit === 1) {
+			if ((int) $releasepacking->is_audit === 1 && !is_mode_audit()) {
 				redirect('releasepacking/audit');
 			}
 
@@ -265,6 +266,12 @@ class Releasepacking extends CI_Controller {
 			return $this->_json(false, 'Catatan revisi wajib diisi');
 		}
 
+		// MODE AUDIT: verifikasi dilakukan pada salinan audit
+		$uuid = uuid_audit($this->releasepacking_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		$berhasil = $this->releasepacking_model->verifikasi_update(
 			$uuid,
 			$status,
@@ -306,6 +313,45 @@ class Releasepacking extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi pada tanggal tersebut');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->releasepacking_model->import_config(), 'Template_Release_Packing.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('releasepacking');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->releasepacking_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('releasepacking');
+	}
+
 	public function summary()
 	{
 		$s = $this->releasepacking_model->get_summary($this->input->get('tanggal'));
@@ -340,7 +386,7 @@ class Releasepacking extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'releasepacking/audit' : 'releasepacking');
+			edirect($audit && !is_mode_audit() ? 'releasepacking/audit' : 'releasepacking');
 		}
 
 		$data['releasepacking'] = $releasepacking_data_verif;

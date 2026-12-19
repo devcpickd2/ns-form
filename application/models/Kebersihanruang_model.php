@@ -24,7 +24,7 @@ class Kebersihanruang_model extends CI_Model {
 				'rules' => 'required'
 			],
 			[
-				'field' => 'bagian[]',
+				'field' => 'bagian[]', 
 				'label' => 'Part'
 			],
 			[ 
@@ -125,6 +125,10 @@ class Kebersihanruang_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -139,6 +143,10 @@ class Kebersihanruang_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('kebersihan_ruang', [
@@ -179,10 +187,144 @@ class Kebersihanruang_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config($lokasi = null)
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+// template: isi otomatis Lokasi dan semua Bagian dari master ruang (urut sesuai master)
+		$prefill = [];
+		if (!empty($lokasi)) {
+			foreach ($this->ruang_model->get_all() as $item) {
+				if (!in_array($item->lokasi, (array) $lokasi, true)) continue;
+				$areas = json_decode($item->area, true);
+				foreach ((is_array($areas) ? $areas : []) as $n => $a) {
+					$prefill[] = ['', '', $n === 0 ? $item->lokasi : '', $a['nama'] ?? '', '', '', ''];
+				}
+			}
+		}
+
+		return [
+			'table' => 'kebersihan_ruang',
+
+			'mapping' => [
+				'Tanggal'  => 'date',
+				'Shift'    => 'shift',
+				'Lokasi'   => 'lokasi',
+				'Bagian'   => 'bagian',
+				'Kondisi'  => 'kondisi',
+				'Problem'  => 'problem',
+				'Tindakan' => 'tindakan',
+			],
+
+			'rules' => [
+				'date'   => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'  => 'required|in_list[1,2,3]',
+				'lokasi' => 'required',
+				'detail' => 'required',
+			],
+
+			'master' => [
+				'shift' => ['1', '2', '3'],
+			],
+
+			'date'    => ['date'],
+			'prefill' => $prefill,
+
+			'fill_down' => ['date', 'shift', 'lokasi'],
+		// baris Excel dengan tanggal + shift + lokasi sama digabung jadi 1 data
+			'group' => ['date', 'shift', 'lokasi'],
+
+			'combine' => function ($rows) {
+				$detail = [];
+				$err    = '';
+
+				foreach ($rows as $x) {
+					$bagian = trim((string) ($x['bagian'] ?? ''));
+					if ($bagian === '') continue;
+
+				// sama seperti form: "bersih" atau kode 1-6 (boleh lebih dari satu)
+					$raw   = strtolower(trim((string) ($x['kondisi'] ?? '')));
+					$codes = [];
+					if ($raw === 'bersih' || $raw === '0') {
+						$codes = ['bersih'];
+					} elseif ($raw !== '') {
+						if (preg_match('/^[1-6]([^0-9a-z]+[1-6])*$/', $raw)) {
+							$codes = array_values(array_unique(preg_split('/[^1-6]+/', $raw, -1, PREG_SPLIT_NO_EMPTY)));
+							sort($codes);
+						} else {
+							$err = "Kondisi \"{$x['kondisi']}\" tidak valid (bagian $bagian)";
+						}
+					}
+
+					$detail[] = [
+						'bagian'   => $bagian,
+						'kondisi'  => implode(',', $codes),
+						'problem'  => (string) ($x['problem'] ?? ''),
+						'tindakan' => (string) ($x['tindakan'] ?? ''),
+					];
+				}
+
+				$r = [
+					'date'   => $rows[0]['date'] ?? '',
+					'shift'  => $rows[0]['shift'] ?? '',
+					'lokasi' => $rows[0]['lokasi'] ?? '',
+					'detail' => $detail ? json_encode($detail) : '',
+				];
+				if ($err !== '') $r['_error'] = $err;
+				return $r;
+			},
+
+		// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('kebersihan_ruang')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where('shift', $r['shift'])
+				->where('lokasi', $r['lokasi'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', 1, 'Ruang Produksi', 'Lantai', 'bersih', '', ''],
+				['', '', '', 'Dinding', '1;3', 'Berdebu dan pecah', 'Dibersihkan'],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Kolom Lokasi dan Bagian sudah terisi dari master. Jangan diubah.',
+				'2. Tanggal dan Shift cukup diisi di baris pertama. Baris di bawahnya yang kosong otomatis ikut baris di atasnya.',
+				'3. Tanggal: hari-bulan-tahun, contoh 11-12-2026. Shift: pilih dari dropdown.',
+				'4. Kondisi: tulis bersih, atau kode 1 = Berdebu, 2 = Basah, 3 = Pecah/Retak, 4 = Sisa produksi, 5 = Noda, 6 = Pertumbuhan mikroorganisme.',
+				'   Lebih dari satu kode: pisahkan dengan titik koma, contoh 1;3. "bersih" tidak boleh digabung dengan kode lain.',
+				'5. Problem dan Tindakan boleh dikosongkan.',
+				'6. Template bisa berisi beberapa lokasi. Tanggal dan Shift cukup diisi sekali di baris pertama, otomatis berlaku untuk semua lokasi di bawahnya. Untuk tanggal atau shift lain, isi nilai baru di baris pertama blok lokasi yang bersangkutan.',
+				'7. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+		// sama seperti insert()
+			'transform' => function ($r) use ($username, $plant) {
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+
+				$r['uuid']            = Uuid::uuid4()->toString();
+				$r['username']        = $username;
+				$r['plant']           = $plant;
+				$r['status_produksi'] = '0';
+				$r['nama_produksi']   = null;
+				$r['status_spv']      = '0';
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('kebersihan_ruang_active', 'kebersihan_ruang');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date)', $tanggal);
@@ -365,7 +507,7 @@ class Kebersihanruang_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('kebersihan_ruang.deleted_at IS NOT NULL', null, false);
     		$this->db->where('kebersihan_ruang.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -386,7 +528,7 @@ class Kebersihanruang_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('kebersihan_ruang');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM kebersihan_ruang_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = kebersihan_ruang.uuid)))", NULL, FALSE);
     	} else {
@@ -553,8 +695,10 @@ class Kebersihanruang_model extends CI_Model {
     	$status = $prod . '<br>' . $spv;
 
 		// Kolom Action
+    	$audit = is_mode_audit();
+		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('kebersihanruang/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

@@ -30,6 +30,15 @@
         apply();
     })();
 </script>
+<script>
+    document.addEventListener('pointermove', function (e) {
+        var el = e.target.closest('.bb-card, .card');
+        if (!el) return;
+        var r = el.getBoundingClientRect();
+        el.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        el.style.setProperty('--my', (e.clientY - r.top) + 'px');
+    });
+</script>
 </div>
 <footer class="sticky-footer app-footer">
     <div class="container-fluid">

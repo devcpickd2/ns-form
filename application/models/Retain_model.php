@@ -19,7 +19,7 @@ class Retain_model extends CI_Model {
 				'rules' => 'required'
 			], 
 			[
-				'field' => 'sample_type',
+				'field' => 'sample_type', 
 				'label' => 'Type of Sample', 
 				'rules' => 'required'
 			], 
@@ -109,7 +109,7 @@ class Retain_model extends CI_Model {
 		$best_before = $this->input->post('best_before');
 		$quantity = $this->input->post('quantity');
 		$remark = $this->input->post('remark');		
-		$catatan = $this->input->post('catatan');
+		$catatan = $this->input->post('catatan'); 
 
 		$data = array(
 			'username' => $username,
@@ -136,7 +136,8 @@ class Retain_model extends CI_Model {
 	public function verifikasi_update($uuid, $status, $catatan)
 	{
 		$this->db->where('uuid', $uuid);
-		$this->db->where('is_audit', 0);
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		$this->db->where('is_audit', is_mode_audit() ? 1 : 0);
 		$this->db->where('deleted_at IS NULL', null, false);
 
 		$this->db->group_start();
@@ -187,6 +188,111 @@ class Retain_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+
+	// nama plant => uuid (kolom plant di tabel retain menyimpan uuid)
+		$plant_map = [];
+		foreach ($this->plant_model->get_all() as $p) {
+			$plant_map[$p->plant] = $p->uuid;
+		}
+		$nama_plant = array_keys($plant_map);
+
+		return [
+			'table' => 'retain',
+
+			'mapping' => [
+				'Tanggal'           => 'date',
+				'Plant'             => 'plant',
+				'Tipe Sample'       => 'sample_type',
+				'Penyimpanan Sample' => 'sample_storage',
+				'Deskripsi'         => 'deskripsi',
+				'Kode Produksi'     => 'kode_produksi',
+				'Best Before'       => 'best_before',
+				'Quantity (gr)'     => 'quantity',
+				'Remark'            => 'remark',
+				'Catatan'           => 'catatan',
+			],
+
+			'rules' => [
+				'date'           => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'plant'          => 'required',
+				'sample_type'    => 'required',
+				'sample_storage' => 'required',
+				'deskripsi'      => 'required',
+				'kode_produksi'  => 'required',
+				'best_before'    => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'quantity'       => 'required|numeric',
+			],
+
+			'master' => [
+				'plant' => $nama_plant,
+			],
+
+			'date' => ['date', 'best_before'],
+
+		// diisi sekali di baris pertama, baris di bawahnya ikut
+			'fill_down' => ['date', 'plant', 'sample_type', 'sample_storage'],
+
+		// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('retain')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where('deskripsi', $r['deskripsi'])
+				->where('kode_produksi', $r['kode_produksi'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', $nama_plant[0] ?? 'Plant 1', 'Finished Good', 'Ruang Retain Sample', 'Lada Putih Bubuk 100 g', 'LPB-1112-01', '11-12-2027', 250, '', ''],
+				['', '', '', '', 'Merica Bubuk 50 g', 'MRB-1112-02', '11-06-2027', 150, 'Kemasan baik', ''],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Isi data di sheet "Data Import" mulai baris ke-2. Sheet ini hanya contoh dan tidak ikut diimport.',
+				'2. Kolom bertanda * wajib diisi.',
+				'3. Tanggal, Plant, Tipe Sample, dan Penyimpanan Sample cukup diisi di baris pertama. Baris di bawahnya yang kosong otomatis ikut baris di atasnya.',
+				'4. Tanggal dan Best Before: hari-bulan-tahun, contoh 11-12-2026.',
+				'5. Plant: pilih dari dropdown.',
+				'6. Quantity: angka dalam gram, boleh pakai titik atau koma.',
+				'7. Satu baris = satu sampel. Remark dan Catatan boleh dikosongkan.',
+				'8. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+		// sama seperti insert() (form ini hanya verifikasi SPV)
+			'transform' => function ($r) use ($username, $plant_map) {
+			// nama plant dari Excel -> uuid, seperti pilihan di form
+				if (isset($r['plant'])) {
+					if (isset($plant_map[$r['plant']])) {
+						$r['plant'] = $plant_map[$r['plant']];
+					} else {
+						$r['_error'] = 'Plant "' . $r['plant'] . '" tidak ditemukan di master';
+					}
+				}
+
+				if (isset($r['kode_produksi'])) {
+					$r['kode_produksi'] = (string) $r['kode_produksi'];
+				}
+				if (isset($r['quantity'])) {
+					$r['quantity'] = str_replace(',', '.', (string) $r['quantity']);
+				}
+				foreach (['remark', 'catatan'] as $f) {
+					if (!isset($r[$f])) $r[$f] = '';
+				}
+
+				$r['uuid']       = Uuid::uuid4()->toString();
+				$r['username']   = $username;
+				$r['status_spv'] = '0';
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("
@@ -194,7 +300,7 @@ class Retain_model extends CI_Model {
 			COALESCE(SUM(status_spv = '1'), 0) AS verified
 			", false);
 
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('retain_active', 'retain');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date) =', $tanggal, false);
@@ -367,7 +473,7 @@ class Retain_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('retain.deleted_at IS NOT NULL', null, false);
     		$this->db->where('retain.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -388,7 +494,7 @@ class Retain_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('retain');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM retain_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = retain.uuid)))", NULL, FALSE);
     	} else {
@@ -483,9 +589,10 @@ class Retain_model extends CI_Model {
 
     	$status = $spv;
 
+    	$audit = is_mode_audit();
 		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('retain/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

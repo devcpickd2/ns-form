@@ -1,5 +1,7 @@
-<?php $is_audit = (int) $metal->is_audit === 1; ?>
-<div class="container-fluid">
+<?php
+// MODE AUDIT: tampilan dibuat seperti edit biasa
+$is_audit = (int) $metal->is_audit === 1 && !is_mode_audit();
+?><div class="container-fluid">
   <?php if ($is_audit): ?>
     <div class="audit-banner-container container-fluid px-0">
       <div class="alert audit-banner mb-3 d-flex align-items-center justify-content-between flex-wrap">

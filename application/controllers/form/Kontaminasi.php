@@ -177,7 +177,7 @@ class Kontaminasi extends CI_Controller {
 				}
 
             // Hapus file lama jika ada
-				if (!empty($kontaminasi->bukti) && file_exists('./uploads/' . $kontaminasi->bukti)) {
+				if (!empty($kontaminasi->bukti) && (int) $kontaminasi->is_audit !== 1 && file_exists('./uploads/' . $kontaminasi->bukti)) {
 					unlink('./uploads/' . $kontaminasi->bukti);
 				}
 			}
@@ -185,8 +185,9 @@ class Kontaminasi extends CI_Controller {
         // Update sesuai jenis data
 			if ((int) $kontaminasi->is_audit === 1) {
 				$update = $this->kontaminasi_model->update_audit($uuid, $file_name);
-				$success_msg = 'Data Audit Kontaminasi Benda Asing berhasil di Update';
-				$error_msg = 'Data Audit Kontaminasi Benda Asing gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Kontaminasi Benda Asing berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Kontaminasi Benda Asing gagal di Update';
 			} else {
 				$update = $this->kontaminasi_model->update($uuid, $file_name);
 				$success_msg = 'Data Kontaminasi Benda Asing berhasil di Update';
@@ -199,10 +200,9 @@ class Kontaminasi extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ((int) $kontaminasi->is_audit === 1) {
+			if ((int) $kontaminasi->is_audit === 1 && !is_mode_audit()) {
 				redirect('kontaminasi/audit');
 			}
-
 			redirect('kontaminasi');
 		}
 
@@ -346,6 +346,11 @@ class Kontaminasi extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->kontaminasi_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->kontaminasi_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -355,6 +360,11 @@ class Kontaminasi extends CI_Controller {
 	{
 		if (!can_access('can access approve button')) {
 			return $this->_json(false, 'Tidak punya akses');
+		}
+
+		$uuid = uuid_audit($this->kontaminasi_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
 		}
 
 		return $this->kontaminasi_model->approve_produksi($uuid)
@@ -407,6 +417,45 @@ class Kontaminasi extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->kontaminasi_model->import_config(), 'Template_Kontaminasi.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('kontaminasi');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->kontaminasi_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena tanggal, shift, jam, jenis kontaminasi, dan kode produksi sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('kontaminasi');
+	}
+
 	public function summary()
 	{
 		$s = $this->kontaminasi_model->get_summary($this->input->get('tanggal'));
@@ -415,7 +464,7 @@ class Kontaminasi extends CI_Controller {
 		->set_content_type('application/json')
 		->set_output(json_encode($s));
 	}
-	
+
 	public function cetak()
 	{
 		ob_start();
@@ -438,7 +487,7 @@ class Kontaminasi extends CI_Controller {
 
 		if (!$kontaminasi_data || !$kontaminasi_data_verif) {
 			$this->session->set_flashdata('error_msg', 'Data tidak ditemukan untuk tanggal yang dipilih.');
-			redirect($audit ? 'kontaminasi/audit' : 'kontaminasi');
+			redirect($audit && !is_mode_audit() ? 'kontaminasi/audit' : 'kontaminasi');
 		}
 
 		$data['kontaminasi'] = $kontaminasi_data_verif;

@@ -94,6 +94,12 @@ class Traceability extends CI_Controller
 	{
 		parent::__construct();
 		$this->load->model('Traceability_model');
+
+		// MODE AUDIT: halaman biasa langsung menampilkan data audit
+		if (is_mode_audit()) {
+			$this->is_audit = 1;
+		}
+
 		$this->Traceability_model->is_audit = $this->is_audit;
 	}
 
@@ -613,13 +619,15 @@ class Traceability extends CI_Controller
 
 		$rows = $this->Traceability_model->get_kebersihan_peralatan_by_dates($dates);
 
-		$by_date = [];
+		$by_date_shift = [];
 		foreach ($rows as $row) {
-			$by_date[$row['date'] ?? ''][] = $row;
+			$key = ($row['date'] ?? '') . '|' . trim((string) ($row['shift'] ?? ''));
+			$by_date_shift[$key][] = $row;
 		}
 
 		foreach ($results as &$result) {
-			$result['kebersihan_peralatan'] = $by_date[$result['date'] ?? ''] ?? [];
+			$key = ($result['date'] ?? '') . '|' . trim((string) ($result['shift'] ?? ''));
+			$result['kebersihan_peralatan'] = $by_date_shift[$key] ?? [];
 		}
 		unset($result);
 	}

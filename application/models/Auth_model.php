@@ -36,6 +36,9 @@ class Auth_model extends CI_Model
 		}
 
 		$this->session->set_userdata([
+			// MODE AUDIT: login manual selalu Mode Normal.
+			// Mode Audit hanya bisa aktif lewat SSO dari PDQC All In One.
+			'is_auditor' => 0,
 			self::SESSION_KEY => $user->uuid,
 			'username' => $user->username,
 			'nama' => $user->nama,
@@ -67,35 +70,37 @@ class Auth_model extends CI_Model
 	public function logout()
 	{
 		$this->session->unset_userdata(self::SESSION_KEY);
+		// MODE AUDIT: hapus status audit agar tidak terbawa ke login berikutnya
+		$this->session->unset_userdata('is_auditor');
 		return !$this->session->has_userdata(self::SESSION_KEY);
 	}
-public function login_via_sso($remoteUuid)
-{
-    $this->db->where('uuid', $remoteUuid);
-    $user = $this->db->get($this->_table)->row();
 
-    if (!$user) {
-        return FALSE;
-    }
+	public function login_via_sso($remoteUuid)
+	{
+		$this->db->where('uuid', $remoteUuid);
+		$user = $this->db->get($this->_table)->row();
 
-    if (isset($user->status) && $user->status != 1) {
-        return 'not_active';
-    }
+		if (!$user) {
+			return FALSE;
+		}
 
-    if (empty($user->departemen)) {
-        return 'empty_dept';
-    }
+		if (isset($user->status) && $user->status != 1) {
+			return 'not_active';
+		}
 
-    $this->session->set_userdata([
-        self::SESSION_KEY => $user->uuid,
-        'username' => $user->username,
-        'nama' => $user->nama,
-        'tipe_user' => $user->tipe_user,
-        'plant' => $user->plant,
-        'foto' => $user->foto ?? 'profil.png'
-    ]);
+		if (empty($user->departemen)) {
+			return 'empty_dept';
+		}
 
-    return $this->session->has_userdata(self::SESSION_KEY);
-}
+		$this->session->set_userdata([
+			self::SESSION_KEY => $user->uuid,
+			'username' => $user->username,
+			'nama' => $user->nama,
+			'tipe_user' => $user->tipe_user,
+			'plant' => $user->plant,
+			'foto' => $user->foto ?? 'profil.png'
+		]);
 
+		return $this->session->has_userdata(self::SESSION_KEY);
+	}
 }

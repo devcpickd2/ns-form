@@ -21,7 +21,7 @@ class Suhu extends CI_Controller {
 		$this->load->model('suhu_model'); 
 		$this->load->model('pegawai_model');
 		$this->load->model('data_form_model');
-		$this->load->model('Master_audit_model');
+		$this->load->model('Master_audit_model'); 
 		$this->load->helper(['url', 'form']);
 		$this->load->library('datatable_ssr');
 		$this->load->library(['session']);
@@ -80,7 +80,7 @@ class Suhu extends CI_Controller {
 
     // Ambil aturan Master Audit untuk tabel suhu
 		$audit_rules = [];
-		if ($mode_audit || $is_audit) {
+		if (($mode_audit || $is_audit) && !is_mode_audit()) {
 			$audit_rules = $this->Master_audit_model->get_active_by_form('suhu');
 		}
 
@@ -90,8 +90,9 @@ class Suhu extends CI_Controller {
 		if ($this->form_validation->run() == TRUE) {
 			if ($is_audit) {
 				$update = $this->suhu_model->update_audit($uuid);
-				$success_msg = 'Data Audit Pemeriksaan Suhu berhasil di Update';
-				$error_msg = 'Data Audit Pemeriksaan Suhu gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Pemeriksaan Suhu berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Pemeriksaan Suhu gagal di Update';
 			} else {
 				$update = $this->suhu_model->update($uuid);
 				$success_msg = 'Data Pemeriksaan Suhu berhasil di Update';
@@ -104,10 +105,9 @@ class Suhu extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ($is_audit) {
+			if ($is_audit && !is_mode_audit()) {
 				redirect('suhu/audit');
 			}
-
 			redirect('suhu');
 		}
 
@@ -221,21 +221,6 @@ class Suhu extends CI_Controller {
 	}
 	// batas fungsi delete
 
-	// public function verifikasi()
-	// {
-	// 	if ($this->input->method() === 'post') {
-	// 		return $this->datatable_ssr->run($this->suhu_model, 'format_verifikasi_row');
-	// 	}
-
-	// 	$data = [
-	// 		'active_nav' => 'verifikasi-suhu'
-	// 	];
-
-	// 	$this->load->view('partials/head', $data);
-	// 	$this->load->view('form/suhu/suhu-verifikasi', $data);
-	// 	$this->load->view('partials/footer');
-	// }
-
 	public function detail($uuid)
 	{
 		$suhu = $this->suhu_model->get_by_uuid($uuid);
@@ -267,6 +252,11 @@ class Suhu extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->suhu_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->suhu_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -276,6 +266,11 @@ class Suhu extends CI_Controller {
 	{
 		if (!can_access('can access approve button')) {
 			return $this->_json(false, 'Tidak punya akses');
+		}
+
+		$uuid = uuid_audit($this->suhu_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
 		}
 
 		return $this->suhu_model->approve_produksi($uuid)
@@ -330,6 +325,45 @@ class Suhu extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->suhu_model->import_config(), 'Template_Suhu.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('suhu');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->suhu_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena tanggal dan jam sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('suhu');
+	}
+
 	public function summary()
 	{
 		$s = $this->suhu_model->get_summary(
@@ -370,7 +404,7 @@ class Suhu extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'suhu/audit' : 'suhu');
+			redirect($audit && !is_mode_audit() ? 'suhu/audit' : 'suhu');
 		}
 
 		$data['suhu']->nama_lengkap_qc = $this->pegawai_model->get_nama_lengkap($data['suhu']->username);

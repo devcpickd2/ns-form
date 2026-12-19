@@ -55,9 +55,6 @@ $route['home'] = 'home';
 $route['profil'] = 'profil/index';
 $route['logout'] = 'auth/logout';
 
-//sso
-$route['sso/login'] = 'sso/login';
-
 $route['api/user-sync']['post']       = 'User/syncApi';
 $route['api/user-desync']             = 'User/desyncApi'; 
 $route['api/activation']['post']      = 'User/activation';
@@ -65,7 +62,7 @@ $route['api/password-change']['post'] = 'User/changePassword';
 
 // $route['default_controller'] = 'home';
 $route['404_override'] = '';
-$route['translate_uri_dashes'] = FALSE;
+$route['translate_uri_dashes'] = FALSE; 
 
 // AKSES CONTROL
 $route['access_control'] = 'access_control/index';
@@ -90,7 +87,7 @@ $route['traceability/mixing-details'] = 'traceability/mixing_details';
 
 $route['departemen'] = 'departemen';
 $route['departemen/tambah'] = 'departemen/tambah';
-$route['departemen/edit/(:any)'] = 'departemen/edit/$1';
+$route['departemen/edit/(:any)'] = 'departemen/edit/$1'; 
 $route['departemen/delete/(:any)'] = 'departemen/delete/$1';
 
 $route['plant'] = 'plant';
@@ -131,6 +128,8 @@ $route['pengayakan/approve/(:any)'] = 'form/pengayakan/approve/$1';
 $route['pengayakan/approve-multi']    = 'form/pengayakan/approve_multi';
 $route['pengayakan/verifikasi-multi'] = 'form/pengayakan/verifikasi_multi';
 $route['pengayakan/summary'] = 'form/pengayakan/summary';
+$route['pengayakan/download-template'] = 'form/pengayakan/download_template';
+$route['pengayakan/import-excel']      = 'form/pengayakan/import_excel';
 
 $route['produksi'] = 'form/produksi';
 $route['produksi/tambah'] = 'form/produksi/tambah';
@@ -153,6 +152,8 @@ $route['produksi/approve/(:any)'] = 'form/produksi/approve/$1';
 $route['produksi/approve-multi']    = 'form/produksi/approve_multi';
 $route['produksi/verifikasi-multi'] = 'form/produksi/verifikasi_multi';
 $route['produksi/summary'] = 'form/produksi/summary';
+$route['produksi/download-template'] = 'form/produksi/download_template';
+$route['produksi/import-excel']      = 'form/produksi/import_excel';
 // $route['remove-premix'] = 'form/removePremix';
 
 $route['metal'] = 'form/metal';
@@ -175,17 +176,19 @@ $route['metal/approve/(:any)'] = 'form/metal/approve/$1';
 $route['metal/approve-multi']    = 'form/metal/approve_multi';
 $route['metal/verifikasi-multi'] = 'form/metal/verifikasi_multi';
 $route['metal/summary'] = 'form/metal/summary';
+$route['metal/download-template'] = 'form/metal/download_template';
+$route['metal/import-excel']      = 'form/metal/import_excel';
 
-$route['falserejection'] = 'form/falserejection';
-$route['falserejection/tambah'] = 'form/falserejection/tambah';
-$route['falserejection/detail/(:any)'] = 'form/falserejection/detail/$1';
-$route['falserejection/edit/(:any)'] = 'form/falserejection/edit/$1';
-$route['falserejection/verifikasi'] = 'form/falserejection/verifikasi';
-$route['falserejection/status/(:any)'] = 'form/falserejection/status/$1';
-$route['falserejection/cetak'] = 'form/falserejection/cetak';
-$route['falserejection/diketahui'] = 'form/falserejection/diketahui';
-$route['falserejection/statusprod/(:any)'] = 'form/falserejection/statusprod/$1';
-$route['falserejection/delete/(:any)'] = 'form/falserejection/delete/$1';
+// $route['falserejection'] = 'form/falserejection';
+// $route['falserejection/tambah'] = 'form/falserejection/tambah';
+// $route['falserejection/detail/(:any)'] = 'form/falserejection/detail/$1';
+// $route['falserejection/edit/(:any)'] = 'form/falserejection/edit/$1';
+// $route['falserejection/verifikasi'] = 'form/falserejection/verifikasi';
+// $route['falserejection/status/(:any)'] = 'form/falserejection/status/$1';
+// $route['falserejection/cetak'] = 'form/falserejection/cetak';
+// $route['falserejection/diketahui'] = 'form/falserejection/diketahui';
+// $route['falserejection/statusprod/(:any)'] = 'form/falserejection/statusprod/$1';
+// $route['falserejection/delete/(:any)'] = 'form/falserejection/delete/$1';
 
 $route['kontaminasi'] = 'form/kontaminasi';
 $route['kontaminasi/tambah'] = 'form/kontaminasi/tambah';
@@ -205,6 +208,8 @@ $route['kontaminasi/approve/(:any)'] = 'form/kontaminasi/approve/$1';
 $route['kontaminasi/approve-multi']    = 'form/kontaminasi/approve_multi';
 $route['kontaminasi/verifikasi-multi'] = 'form/kontaminasi/verifikasi_multi';
 $route['kontaminasi/summary'] = 'form/kontaminasi/summary';
+$route['kontaminasi/download-template'] = 'form/kontaminasi/download_template';
+$route['kontaminasi/import-excel']      = 'form/kontaminasi/import_excel';
 
 $route['kekuatanmagnet'] = 'form/kekuatanmagnet';
 $route['kekuatanmagnet/tambah'] = 'form/kekuatanmagnet/tambah';
@@ -224,6 +229,8 @@ $route['kekuatanmagnet/approve/(:any)'] = 'form/kekuatanmagnet/approve/$1';
 $route['kekuatanmagnet/approve-multi']    = 'form/kekuatanmagnet/approve_multi';
 $route['kekuatanmagnet/verifikasi-multi'] = 'form/kekuatanmagnet/verifikasi_multi';
 $route['kekuatanmagnet/summary'] = 'form/kekuatanmagnet/summary';
+$route['kekuatanmagnet/download-template'] = 'form/kekuatanmagnet/download_template';
+$route['kekuatanmagnet/import-excel']      = 'form/kekuatanmagnet/import_excel';
 
 $route['verifikasimagnet'] = 'form/verifikasimagnet';
 $route['verifikasimagnet/tambah'] = 'form/verifikasimagnet/tambah';
@@ -243,6 +250,8 @@ $route['verifikasimagnet/approve/(:any)'] = 'form/verifikasimagnet/approve/$1';
 $route['verifikasimagnet/approve-multi']    = 'form/verifikasimagnet/approve_multi';
 $route['verifikasimagnet/verifikasi-multi'] = 'form/verifikasimagnet/verifikasi_multi';
 $route['verifikasimagnet/summary'] = 'form/verifikasimagnet/summary';
+$route['verifikasimagnet/download-template'] = 'form/verifikasimagnet/download_template';
+$route['verifikasimagnet/import-excel']      = 'form/verifikasimagnet/import_excel';
 
 $route['timbangan'] = 'form/timbangan';
 $route['timbangan/tambah'] = 'form/timbangan/tambah';
@@ -262,6 +271,8 @@ $route['timbangan/approve/(:any)'] = 'form/timbangan/approve/$1';
 $route['timbangan/approve-multi']    = 'form/timbangan/approve_multi';
 $route['timbangan/verifikasi-multi'] = 'form/timbangan/verifikasi_multi';
 $route['timbangan/summary'] = 'form/timbangan/summary';
+$route['timbangan/download-template'] = 'form/timbangan/download_template';
+$route['timbangan/import-excel']      = 'form/timbangan/import_excel';
 
 $route['releasepacking'] = 'form/releasepacking';
 $route['releasepacking/tambah'] = 'form/releasepacking/tambah';
@@ -281,6 +292,8 @@ $route['releasepacking/approve/(:any)'] = 'form/releasepacking/approve/$1';
 $route['releasepacking/approve-multi']    = 'form/releasepacking/approve_multi';
 $route['releasepacking/verifikasi-multi'] = 'form/releasepacking/verifikasi_multi';
 $route['releasepacking/summary'] = 'form/releasepacking/summary';
+$route['releasepacking/download-template'] = 'form/releasepacking/download_template';
+$route['releasepacking/import-excel']      = 'form/releasepacking/import_excel';
 
 $route['pengemasan'] = 'form/pengemasan';
 $route['pengemasan/tambah'] = 'form/pengemasan/tambah';
@@ -300,6 +313,8 @@ $route['pengemasan/approve/(:any)'] = 'form/pengemasan/approve/$1';
 $route['pengemasan/approve-multi']    = 'form/pengemasan/approve_multi';
 $route['pengemasan/verifikasi-multi'] = 'form/pengemasan/verifikasi_multi';
 $route['pengemasan/summary'] = 'form/pengemasan/summary';
+$route['pengemasan/download-template'] = 'form/pengemasan/download_template';
+$route['pengemasan/import-excel']      = 'form/pengemasan/import_excel';
 
 $route['sanitasi'] = 'form/sanitasi';
 $route['sanitasi/tambah'] = 'form/sanitasi/tambah';
@@ -319,6 +334,8 @@ $route['sanitasi/approve/(:any)'] = 'form/sanitasi/approve/$1';
 $route['sanitasi/approve-multi']    = 'form/sanitasi/approve_multi';
 $route['sanitasi/verifikasi-multi'] = 'form/sanitasi/verifikasi_multi';
 $route['sanitasi/summary'] = 'form/sanitasi/summary';
+$route['sanitasi/download-template'] = 'form/sanitasi/download_template';
+$route['sanitasi/import-excel']      = 'form/sanitasi/import_excel';
 
 $route['ketidaksesuaian'] = 'form/ketidaksesuaian';
 $route['ketidaksesuaian/tambah'] = 'form/ketidaksesuaian/tambah';
@@ -338,6 +355,8 @@ $route['ketidaksesuaian/approve/(:any)'] = 'form/ketidaksesuaian/approve/$1';
 $route['ketidaksesuaian/approve-multi']    = 'form/ketidaksesuaian/approve_multi';
 $route['ketidaksesuaian/verifikasi-multi'] = 'form/ketidaksesuaian/verifikasi_multi';
 $route['ketidaksesuaian/summary'] = 'form/ketidaksesuaian/summary';
+$route['ketidaksesuaian/download-template'] = 'form/ketidaksesuaian/download_template';
+$route['ketidaksesuaian/import-excel']      = 'form/ketidaksesuaian/import_excel';
 
 $route['pemusnahan'] = 'form/pemusnahan';
 $route['pemusnahan/tambah'] = 'form/pemusnahan/tambah';
@@ -357,6 +376,8 @@ $route['pemusnahan/approve/(:any)'] = 'form/pemusnahan/approve/$1';
 $route['pemusnahan/approve-multi']    = 'form/pemusnahan/approve_multi';
 $route['pemusnahan/verifikasi-multi'] = 'form/pemusnahan/verifikasi_multi';
 $route['pemusnahan/summary'] = 'form/pemusnahan/summary';
+$route['pemusnahan/download-template'] = 'form/pemusnahan/download_template';
+$route['pemusnahan/import-excel']      = 'form/pemusnahan/import_excel';
 
 $route['kondisikerja'] = 'form/kondisikerja';
 $route['kondisikerja/tambah'] = 'form/kondisikerja/tambah';
@@ -376,6 +397,8 @@ $route['kondisikerja/approve/(:any)'] = 'form/kondisikerja/approve/$1';
 $route['kondisikerja/approve-multi']    = 'form/kondisikerja/approve_multi';
 $route['kondisikerja/verifikasi-multi'] = 'form/kondisikerja/verifikasi_multi';
 $route['kondisikerja/summary'] = 'form/kondisikerja/summary';
+$route['kondisikerja/download-template'] = 'form/kondisikerja/download_template';
+$route['kondisikerja/import-excel']      = 'form/kondisikerja/import_excel';
 
 $route['retain'] = 'form/retain';
 $route['retain/tambah'] = 'form/retain/tambah';
@@ -395,6 +418,8 @@ $route['retain/approve/(:any)'] = 'form/retain/approve/$1';
 $route['retain/approve-multi']    = 'form/retain/approve_multi';
 $route['retain/verifikasi-multi'] = 'form/retain/verifikasi_multi';
 $route['retain/summary'] = 'form/retain/summary';
+$route['retain/download-template'] = 'form/retain/download_template';
+$route['retain/import-excel']      = 'form/retain/import_excel';
 
 $route['kebersihankaryawan'] = 'form/kebersihankaryawan';
 $route['kebersihankaryawan/tambah'] = 'form/kebersihankaryawan/tambah';
@@ -414,6 +439,8 @@ $route['kebersihankaryawan/approve/(:any)'] = 'form/kebersihankaryawan/approve/$
 $route['kebersihankaryawan/approve-multi']    = 'form/kebersihankaryawan/approve_multi';
 $route['kebersihankaryawan/verifikasi-multi'] = 'form/kebersihankaryawan/verifikasi_multi';
 $route['kebersihankaryawan/summary'] = 'form/kebersihankaryawan/summary';
+$route['kebersihankaryawan/download-template'] = 'form/kebersihankaryawan/download_template';
+$route['kebersihankaryawan/import-excel']      = 'form/kebersihankaryawan/import_excel';
 
 $route['kebersihanperalatan'] = 'form/kebersihanperalatan';
 $route['kebersihanperalatan/tambah'] = 'form/kebersihanperalatan/tambah';
@@ -433,6 +460,8 @@ $route['kebersihanperalatan/approve/(:any)'] = 'form/kebersihanperalatan/approve
 $route['kebersihanperalatan/approve-multi']    = 'form/kebersihanperalatan/approve_multi';
 $route['kebersihanperalatan/verifikasi-multi'] = 'form/kebersihanperalatan/verifikasi_multi';
 $route['kebersihanperalatan/summary'] = 'form/kebersihanperalatan/summary';
+$route['kebersihanperalatan/download-template'] = 'form/kebersihanperalatan/download_template';
+$route['kebersihanperalatan/import-excel']      = 'form/kebersihanperalatan/import_excel';
 
 $route['kebersihanruang'] = 'form/kebersihanruang';
 $route['kebersihanruang/tambah'] = 'form/kebersihanruang/tambah';
@@ -452,17 +481,8 @@ $route['kebersihanruang/approve/(:any)'] = 'form/kebersihanruang/approve/$1';
 $route['kebersihanruang/approve-multi']    = 'form/kebersihanruang/approve_multi';
 $route['kebersihanruang/verifikasi-multi'] = 'form/kebersihanruang/verifikasi_multi';
 $route['kebersihanruang/summary'] = 'form/kebersihanruang/summary';
-
-$route['sanitasiwarehouse'] = 'form/sanitasiwarehouse';
-$route['sanitasiwarehouse/tambah'] = 'form/sanitasiwarehouse/tambah';
-$route['sanitasiwarehouse/detail/(:any)'] = 'form/sanitasiwarehouse/detail/$1';
-$route['sanitasiwarehouse/edit/(:any)'] = 'form/sanitasiwarehouse/edit/$1';
-$route['sanitasiwarehouse/verifikasi'] = 'form/sanitasiwarehouse/verifikasi';
-$route['sanitasiwarehouse/status/(:any)'] = 'form/sanitasiwarehouse/status/$1';
-$route['sanitasiwarehouse/cetak'] = 'form/sanitasiwarehouse/cetak';
-$route['sanitasiwarehouse/diketahui'] = 'form/sanitasiwarehouse/diketahui';
-$route['sanitasiwarehouse/statuswh/(:any)'] = 'form/sanitasiwarehouse/statuswh/$1';
-$route['sanitasiwarehouse/delete/(:any)'] = 'form/sanitasiwarehouse/delete/$1';
+$route['kebersihanruang/download-template'] = 'form/kebersihanruang/download_template';
+$route['kebersihanruang/import-excel']      = 'form/kebersihanruang/import_excel';
 
 $route['disposisi'] = 'form/disposisi';
 $route['disposisi/tambah'] = 'form/disposisi/tambah';
@@ -482,6 +502,8 @@ $route['disposisi/approve/(:any)'] = 'form/disposisi/approve/$1';
 $route['disposisi/approve-multi']    = 'form/disposisi/approve_multi';
 $route['disposisi/verifikasi-multi'] = 'form/disposisi/verifikasi_multi';
 $route['disposisi/summary'] = 'form/disposisi/summary';
+$route['disposisi/download-template'] = 'form/disposisi/download_template';
+$route['disposisi/import-excel']      = 'form/disposisi/import_excel';
 
 $route['suhu'] = 'form/suhu';
 $route['suhu/tambah'] = 'form/suhu/tambah';
@@ -494,8 +516,6 @@ $route['suhu/diketahui'] = 'form/suhu/diketahui';
 $route['suhu/statusprod/(:any)'] = 'form/suhu/statusprod/$1';
 $route['suhu/delete/(:any)'] = 'form/suhu/delete/$1';
 $route['suhu/export-excel'] = 'form/suhu/export_excel';
-$route['suhu/ajax_list'] = 'form/suhu/ajax_list';
-$route['suhu/ajax_verifikasi'] = 'form/suhu/ajax_verifikasi';
 $route['suhu/audit'] = 'form/suhu/audit';
 $route['suhu/copy-to-audit/(:any)'] = 'form/suhu/copy_to_audit/$1';
 $route['suhu/trash'] = 'form/suhu/trash';
@@ -504,6 +524,8 @@ $route['suhu/approve/(:any)'] = 'form/suhu/approve/$1';
 $route['suhu/approve-multi']    = 'form/suhu/approve_multi';
 $route['suhu/verifikasi-multi'] = 'form/suhu/verifikasi_multi';
 $route['suhu/summary'] = 'form/suhu/summary';
+$route['suhu/download-template'] = 'form/suhu/download_template';
+$route['suhu/import-excel']      = 'form/suhu/import_excel';
 
 $route['lada'] = 'form/lada';
 $route['lada/tambah'] = 'form/lada/tambah';
@@ -523,3 +545,5 @@ $route['lada/approve/(:any)'] = 'form/lada/approve/$1';
 $route['lada/approve-multi']    = 'form/lada/approve_multi';
 $route['lada/verifikasi-multi'] = 'form/lada/verifikasi_multi';
 $route['lada/summary'] = 'form/lada/summary';
+$route['lada/download-template'] = 'form/lada/download_template';
+$route['lada/import-excel']      = 'form/lada/import_excel';

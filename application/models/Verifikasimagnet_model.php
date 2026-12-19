@@ -40,7 +40,7 @@ class Verifikasimagnet_model extends CI_Model {
 			],
 			[
 				'field' => 'catatan',
-				'label' => 'Notes'
+				'label' => 'Notes' 
 				// 'rules' => 'required'
 			]
 		];
@@ -113,6 +113,10 @@ class Verifikasimagnet_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -127,6 +131,10 @@ class Verifikasimagnet_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('verifikasi_mt', [
@@ -167,10 +175,99 @@ class Verifikasimagnet_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+		return [
+			'table' => 'verifikasi_mt',
+
+			'mapping' => [
+				'Tanggal'       => 'date',
+				'Shift'         => 'shift',
+				'Nama Produk'   => 'nama_produk',
+				'Kode Produksi' => 'kode_produksi',
+				'Jumlah Temuan' => 'jumlah_temuan',
+				'Keterangan'    => 'keterangan',
+				'Catatan'       => 'catatan',
+			],
+
+			'rules' => [
+				'date'          => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'         => 'required|in_list[1,2,3]',
+				'nama_produk'   => 'required',
+				'kode_produksi' => 'required',
+				'jumlah_temuan' => 'required',
+			],
+
+			// dropdown di template
+			'master' => [
+				'shift' => ['1', '2', '3'],
+			],
+
+			// kolom tanggal: serial Excel / dd-mm-yyyy otomatis jadi yyyy-mm-dd
+			'date' => ['date'],
+
+			// Tanggal dan Shift boleh dikosongkan, ikut baris di atasnya
+			'fill_down' => ['date', 'shift'],
+
+			// true = sudah ada di database, baris dilewati
+			// (sama seperti form tambah: kombinasi produk + kode produksi hanya boleh sekali)
+			'exists' => function ($r) {
+				return $this->db->from('verifikasi_mt')
+				->where('plant', $r['plant'])
+				->where('nama_produk', $r['nama_produk'])
+				->where('kode_produksi', $r['kode_produksi'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', 1, 'Nama Produk A', 'KODE-001', 0, 'OK', 'Contoh catatan (opsional)'],
+				['', '', 'Nama Produk B', 'KODE-002', 2, 'Ada temuan logam kecil', ''],
+				['12-12-2026', 2, 'Nama Produk A', 'KODE-003', 0, '', ''],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Satu baris = satu data verifikasi (satu produk + satu kode produksi).',
+				'2. Tanggal: hari-bulan-tahun, contoh 11-12-2026. Shift: pilih dari dropdown (1, 2, atau 3).',
+				'3. Tanggal dan Shift boleh dikosongkan pada baris di bawahnya, otomatis ikut baris di atasnya.',
+				'4. Nama Produk, Kode Produksi, dan Jumlah Temuan wajib diisi. Jika tidak ada temuan, isi 0.',
+				'5. Nama Produk dan Kode Produksi harus sama persis dengan data di sistem.',
+				'6. Keterangan dan Catatan boleh dikosongkan.',
+				'7. Kombinasi Nama Produk + Kode Produksi yang sudah ada di sistem akan dilewati.',
+				'8. Isi data di sheet "Data Import". Sheet ini hanya contoh.',
+				'9. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+			// sama seperti insert()
+			'transform' => function ($r) use ($username, $plant) {
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+				$r['nama_produk']     = trim((string) ($r['nama_produk'] ?? ''));
+				$r['kode_produksi']   = trim((string) ($r['kode_produksi'] ?? ''));
+				$r['jumlah_temuan']   = isset($r['jumlah_temuan']) ? trim((string) $r['jumlah_temuan']) : '';
+				$r['keterangan']      = (string) ($r['keterangan'] ?? '');
+				$r['catatan']         = (string) ($r['catatan'] ?? '');
+				$r['uuid']            = Uuid::uuid4()->toString();
+				$r['username']        = $username;
+				$r['plant']           = $plant;
+				$r['status_produksi'] = '0';
+				$r['nama_produksi']   = null;
+				$r['status_spv']      = '0';
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('verifikasi_mt_active', 'verifikasi_mt');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date)', $tanggal);
@@ -346,7 +443,7 @@ class Verifikasimagnet_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('verifikasi_mt.deleted_at IS NOT NULL', null, false);
     		$this->db->where('verifikasi_mt.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -367,7 +464,7 @@ class Verifikasimagnet_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('verifikasi_mt');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM verifikasi_mt_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = verifikasi_mt.uuid)))", NULL, FALSE);
     	} else {
@@ -470,8 +567,10 @@ class Verifikasimagnet_model extends CI_Model {
     	$status = $prod . '<br>' . $spv;
 
 		// Kolom Action
+    	$audit = is_mode_audit();
+		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('verifikasimagnet/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

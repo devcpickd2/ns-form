@@ -1,5 +1,5 @@
 <?php
-$is_audit = (int) $kondisikerja->is_audit === 1;
+$is_audit = (int) $kondisikerja->is_audit === 1 && !is_mode_audit();
 $standar_audit = [];
 
 foreach ($audit_rules ?? [] as $rule) {

@@ -23,60 +23,65 @@
                             <i class="fas fa-trash-restore"></i> Recycle Bin
                         </a>
                     <?php endif; ?>
-                    <?php if (can_access('can access add button')): ?>
+                    <?php if (can_access('can access add button')): ?> 
                         <a href="<?= base_url('produksi/tambah') ?>" class="btn btn-primary shadow-sm">
                             <i class="fas fa-plus text-white-50"></i> Tambah
                         </a>
                     <?php endif; ?>
-                    <?php if (can_access('can access audit mode')): ?>
-                        <a href="<?= base_url('produksi/audit') ?>" class="btn btn-audit" title="Audit Mode">
-                            <i class="fas fa-user-shield btn-audit__icon"></i> Audit
-                        </a>
-                    <?php endif; ?>
-                </div>
+                    <?php if (can_access('can access import')): ?>
+                        <button type="button" class="btn btn-success shadow-sm" data-toggle="modal" data-target="#modalImport">
+                          <i class="fas fa-file-import"></i> Import Excel
+                      </button>
+                  <?php endif; ?>    
+                  <?php if (can_access('can access audit mode')): ?>
+                    <a href="<?= base_url('produksi/audit') ?>" class="btn btn-audit" title="Audit Mode">
+                        <i class="fas fa-user-shield btn-audit__icon"></i> Audit
+                    </a>
+                <?php endif; ?>
             </div>
-            <hr>
-            <div id="bulkAlert" class="alert alert-success d-none"></div>
-            <div class="table-responsive">
-                <table class="table table-bordered table-hover" id="dataTable" width="100%" cellspacing="0">
-                    <thead>
-                        <tr>
-                            <th class="text-center">No</th>
-                            <th class="text-center">Date / Shift</th>
-                            <th class="text-center">Nama Produk</th>
-                            <th class="text-center">Kode Produksi</th>
-                            <th class="text-center">Packing Date</th>
-                            <th class="text-center">Packing</th>
-                            <th class="text-center">Dibuat Oleh</th>
-                            <th class="text-center">Status</th>
-                            <?php if (can_access('can access action column')): ?>
-                                <th class="text-center">Aksi</th>
-                            <?php endif; ?>
-                        </tr>
-                    </thead>
-                    <tbody>
-                    </tbody>
-                </table>
-            </div>
-            <?php if (can_access('can access export')): ?>
-                <hr>
-                <form action="<?= base_url('produksi/cetak') ?>" method="post" id="form-produk">
-                    <div class="mt-6">
-                        <label class="font-weight-bold">Pilih Tanggal & Produk:</label>
-                        <div class="form-inline">
-                            <input type="date" name="tanggal" id="tanggal" class="form-control mr-2" required>
-                            <select name="produk_uuid" id="nama_produk" class="form-control mr-2" required>
-                                <option value="">Nama Produk</option>
-                            </select>
-                            <button type="submit" class="btn btn-danger mr-2">
-                                <i class="fas fa-file-pdf"></i>
-                            </button>
-                        </div>
-                    </div>
-                </form>
-            <?php endif; ?>
         </div>
+        <hr>
+        <div id="bulkAlert" class="alert alert-success d-none"></div>
+        <div class="table-responsive">
+            <table class="table table-bordered table-hover" id="dataTable" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th class="text-center">No</th>
+                        <th class="text-center">Date / Shift</th>
+                        <th class="text-center">Nama Produk</th>
+                        <th class="text-center">Kode Produksi</th>
+                        <th class="text-center">Packing Date</th>
+                        <th class="text-center">Packing</th>
+                        <th class="text-center">Dibuat Oleh</th>
+                        <th class="text-center">Status</th>
+                        <?php if (can_access('can access action column')): ?>
+                            <th class="text-center">Aksi</th>
+                        <?php endif; ?>
+                    </tr>
+                </thead>
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+        <?php if (can_access('can access export')): ?>
+            <hr>
+            <form action="<?= base_url('produksi/cetak') ?>" method="post" id="form-produk">
+                <div class="mt-6">
+                    <label class="font-weight-bold">Pilih Tanggal & Produk:</label>
+                    <div class="form-inline">
+                        <input type="date" name="tanggal" id="tanggal" class="form-control mr-2" required>
+                        <select name="produk_uuid" id="nama_produk" class="form-control mr-2" required>
+                            <option value="">Nama Produk</option>
+                        </select>
+                        <button type="submit" class="btn btn-danger mr-2">
+                            <i class="fas fa-file-pdf"></i>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        <?php endif; ?>
     </div>
+</div>
 </div>
 <!-- [BARU] satu modal untuk: detail SPV, detail Produksi, form verifikasi SPV, form approve Produksi, dan bulk -->
 <div class="modal fade" id="modalAction" tabindex="-1" role="dialog" aria-hidden="true">
@@ -155,6 +160,118 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modalImport" tabindex="-1" role="dialog" aria-labelledby="modalImportTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form class="modal-content border-0 shadow-lg" id="formImport" action="<?= base_url('produksi/import-excel') ?>" method="post" enctype="multipart/form-data">
+      <?php if (config_item('csrf_protection')): ?>
+        <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+    <?php endif; ?>
+
+    <div class="modal-header bg-success text-white">
+        <h5 class="modal-title" id="modalImportTitle"><i class="fas fa-file-import mr-2"></i>Import Data Verifikasi Proses Produksi</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+
+    <div class="modal-body p-4">
+        <div class="border rounded p-3 mb-3 bg-light">
+          <div class="font-weight-bold text-gray-800">1. Unduh template</div>
+          <small class="text-muted d-block mb-2">Pilih produk, spesifikasinya terisi otomatis. Isi di sheet <b>Data Import</b>, lalu simpan.</small>
+          <div class="d-flex align-items-center" style="gap: 8px;">
+            <!-- tanpa name: hanya untuk memilih template, tidak ikut terkirim -->
+            <select id="importProduk" class="form-control">
+              <option value="" selected disabled>Pilih Produk</option>
+              <?php foreach ($produk as $val): ?>
+                <option value="<?= $val->uuid; ?>"><?= html_escape($val->nama_produk); ?></option>
+            <?php endforeach; ?>
+        </select>
+        <a href="#" id="importTemplate" class="btn btn-outline-success btn-sm text-nowrap disabled" aria-disabled="true">
+          <i class="fas fa-download mr-1"></i> Template
+      </a>
+  </div>
+</div>
+
+<div class="font-weight-bold text-gray-800 mb-2">2. Upload file</div>
+<div class="import-drop" id="importDrop">
+  <input type="file" name="file" id="importFile" accept=".xlsx,.xls" required>
+  <i class="fas fa-cloud-upload-alt fa-2x text-success mb-2" id="importIcon"></i>
+  <div class="font-weight-bold text-gray-800 text-break" id="importName">Klik atau tarik file ke sini</div>
+  <small class="text-muted" id="importInfo">Format .xlsx / .xls, maksimal 10MB</small>
+</div>
+</div>
+
+<div class="modal-footer">
+    <button type="button" class="btn btn-light border" data-dismiss="modal">Batal</button>
+    <button type="submit" class="btn btn-success px-4" id="importSubmit" disabled>
+      <i class="fas fa-upload mr-1"></i> Import
+  </button>
+</div>
+</form>
+</div>
+</div>
+
+<script>
+  $(function () {
+    var $drop = $('#importDrop'), $btn = $('#importSubmit');
+    var baseTemplate = '<?= base_url('produksi/download-template') ?>';
+
+    function resetImport() {
+      $('#formImport')[0].reset();
+      $drop.removeClass('has-file is-active');
+      $('#importIcon').attr('class', 'fas fa-cloud-upload-alt fa-2x text-success mb-2');
+      $('#importName').text('Klik atau tarik file ke sini');
+      $('#importInfo').attr('class', 'text-muted').text('Format .xlsx / .xls, maksimal 10MB');
+      $('#importTemplate').addClass('disabled').attr('href', '#');
+      $btn.prop('disabled', true).html('<i class="fas fa-upload mr-1"></i> Import');
+  }
+
+    // dropdown produk hanya mengatur link template
+  $('#importProduk').on('change', function () {
+      $('#importTemplate').removeClass('disabled')
+      .attr('href', baseTemplate + '?produk=' + encodeURIComponent(this.value));
+  });
+
+  $('#importTemplate').on('click', function (e) {
+      if ($(this).hasClass('disabled')) e.preventDefault();
+  });
+
+    // tombol Import aktif begitu file valid dipilih
+  $('#importFile').on('change', function () {
+      var f = this.files[0];
+      if (!f) {
+        $drop.removeClass('has-file');
+        $btn.prop('disabled', true);
+        return;
+    }
+
+    var error = !/\.xlsx?$/i.test(f.name) ? 'File harus .xlsx atau .xls'
+    : f.size > 10 * 1024 * 1024 ? 'Ukuran file lebih dari 10MB' : '';
+    if (error) {
+        this.value = '';
+        $drop.removeClass('has-file');
+        $('#importIcon').attr('class', 'fas fa-cloud-upload-alt fa-2x text-success mb-2');
+        $('#importName').text('Klik atau tarik file ke sini');
+        $('#importInfo').attr('class', 'text-danger').text(error);
+        $btn.prop('disabled', true);
+        return;
+    }
+
+    $drop.addClass('has-file').removeClass('is-active');
+    $('#importIcon').attr('class', 'fas fa-file-excel fa-2x text-success mb-2');
+    $('#importName').text(f.name);
+    $('#importInfo').attr('class', 'text-muted').text((f.size / 1024).toFixed(1) + ' KB · klik untuk ganti file');
+    $btn.prop('disabled', false);
+}).on('dragenter', function () { $drop.addClass('is-active'); })
+  .on('dragleave drop', function () { $drop.removeClass('is-active'); });
+
+    // cegah klik dobel (data bisa masuk dua kali)
+  $('#formImport').on('submit', function () {
+      $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
+  });
+
+  $('#modalImport').on('hidden.bs.modal', resetImport);
+});
+</script>
 <script>
     $(document).ready(function () {
         var table = $('#dataTable').DataTable({
@@ -178,6 +295,9 @@
                 }
             },
             columnDefs: [
+                <?php if (is_mode_audit()): ?>
+                    { targets: 5, visible: false },   
+                <?php endif; ?>
                 {
                     targets: '_all',
                     orderable: false

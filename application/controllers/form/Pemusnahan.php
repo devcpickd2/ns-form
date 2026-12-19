@@ -28,7 +28,7 @@ class Pemusnahan extends CI_Controller {
 		if ($this->input->method() === 'post') {
 			return $this->datatable_ssr->run($this->pemusnahan_model, 'format_datatable_row');
 		}
-
+		
 		$data = ['active_nav' => 'pemusnahan'];
 
 		$this->load->view('partials/head', $data);
@@ -75,8 +75,9 @@ class Pemusnahan extends CI_Controller {
 		if ($this->form_validation->run() == TRUE) {
 			if ((int) $pemusnahan->is_audit === 1) {
 				$update = $this->pemusnahan_model->update_audit($uuid);
-				$success_msg = 'Data Audit Pemusnahan Barang/Produk berhasil di Update';
-				$error_msg = 'Data Audit Pemusnahan Barang/Produk gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Pemusnahan Barang berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Pemusnahan Barang gagal di Update';
 			} else {
 				$update = $this->pemusnahan_model->update($uuid);
 				$success_msg = 'Data Pemusnahan Barang/Produk berhasil di Update';
@@ -89,7 +90,7 @@ class Pemusnahan extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ((int) $pemusnahan->is_audit === 1) {
+			if ((int) $pemusnahan->is_audit === 1 && !is_mode_audit()) {
 				redirect('pemusnahan/audit');
 			}
 
@@ -240,11 +241,13 @@ class Pemusnahan extends CI_Controller {
 			return $this->_json(false, 'Catatan revisi wajib diisi');
 		}
 
-		$berhasil = $this->pemusnahan_model->verifikasi_update(
-			$uuid,
-			$status,
-			$catatan
-		);
+		// MODE AUDIT: verifikasi dilakukan pada salinan audit
+		$uuid = uuid_audit($this->pemusnahan_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
+		$berhasil = $this->pemusnahan_model->verifikasi_update($uuid, $status, $catatan);
 
 		if ($berhasil) {
 			return $this->_json(true, 'Data berhasil diverifikasi');
@@ -279,6 +282,45 @@ class Pemusnahan extends CI_Controller {
 		return $jml > 0
 		? $this->_json(true, $jml . ' data berhasil diverifikasi')
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi pada tanggal tersebut');
+	}
+
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->pemusnahan_model->import_config(), 'Template_Pemusnahan.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('pemusnahan');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->pemusnahan_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena tanggal, produk, dan kode produksi sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('pemusnahan');
 	}
 
 	public function summary()
@@ -316,7 +358,7 @@ class Pemusnahan extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'pemusnahan/audit' : 'pemusnahan');
+			redirect($audit && !is_mode_audit() ? 'pemusnahan/audit' : 'pemusnahan');
 		}
 		$data['pemusnahan'] = $pemusnahan_data_verif;
 		$data['pemusnahan']->nama_lengkap_qc = $this->pegawai_model->get_nama_lengkap($data['pemusnahan']->username);

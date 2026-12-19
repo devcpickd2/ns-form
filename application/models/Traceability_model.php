@@ -546,9 +546,9 @@ class Traceability_model extends CI_Model
 	// =====================================================================
 	// HELPER
 	// =====================================================================
-
+	
 	// Normal: hanya is_audit = 0.
-	// Audit : baris audit bila ada (uuid sama), kalau belum ada pakai baris aktual.
+	// Audit : salinan audit + data asli yang belum punya salinan (dihubungkan lewat source_uuid).
 	protected function filter_audit($table, $alias)
 	{
 		if (!$this->is_audit) {
@@ -556,7 +556,9 @@ class Traceability_model extends CI_Model
 			return;
 		}
 		$this->db->where(
-			"({$alias}.is_audit = 1 OR NOT EXISTS (SELECT 1 FROM {$table} a2 WHERE a2.uuid = {$alias}.uuid AND a2.is_audit = 1))",
+			"({$alias}.is_audit = 1 OR ({$alias}.is_audit = 0 AND NOT EXISTS (
+			SELECT 1 FROM {$table} a2
+			WHERE a2.is_audit = 1 AND a2.source_uuid = {$alias}.uuid)))",
 			NULL,
 			FALSE
 		);
@@ -646,4 +648,4 @@ class Traceability_model extends CI_Model
 		}
 		return $decoded;
 	}
-}
+}	

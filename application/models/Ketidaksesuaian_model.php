@@ -19,7 +19,7 @@ class Ketidaksesuaian_model extends CI_Model {
 				'rules' => 'required'
 			], 
 			[
-				'field' => 'waktu',
+				'field' => 'waktu', 
 				'label' => 'Time',
 				'rules' => 'required'
 			],
@@ -67,7 +67,7 @@ class Ketidaksesuaian_model extends CI_Model {
 		$ketidaksesuaian = $this->input->post('ketidaksesuaian');
 		$penyebab = $this->input->post('penyebab');
 		$tindakan = $this->input->post('tindakan');
-		$verifikasi = $this->input->post('verifikasi');
+		$verifikasi = $this->input->post('verifikasi'); 
 		$catatan = $this->input->post('catatan');
 
 		$data = array(
@@ -130,6 +130,11 @@ class Ketidaksesuaian_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
+
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -144,6 +149,10 @@ class Ketidaksesuaian_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('ketidaksesuaian', [
@@ -184,10 +193,111 @@ class Ketidaksesuaian_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+		// nama produk dari master (sama seperti dropdown di form tambah)
+		$this->load->model('produk_model');
+		$produk_list = [];
+		foreach ($this->produk_model->get_all() as $p) {
+			if (!empty($p->nama_produk)) $produk_list[] = $p->nama_produk;
+		}
+
+		return [
+			'table' => 'ketidaksesuaian',
+
+			'mapping' => [
+				'Tanggal'                => 'date',
+				'Shift'                  => 'shift',
+				'Jam'                    => 'waktu',
+				'Nama Produk'            => 'nama_produk',
+				'Uraian Ketidaksesuaian' => 'ketidaksesuaian',
+				'Analisis Penyebab'      => 'penyebab',
+				'Tindakan / Disposisi'   => 'tindakan',
+				'Verifikasi'             => 'verifikasi',
+				'Catatan'                => 'catatan',
+			],
+
+			'rules' => [
+				'date'            => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'           => 'required|in_list[1,2,3]',
+				'waktu'           => 'required',
+				'nama_produk'     => 'required',
+				'ketidaksesuaian' => 'required',
+			],
+
+			// dropdown di template
+			'master' => [
+				'shift'       => ['1', '2', '3'],
+				'nama_produk' => $produk_list,
+			],
+
+			// tanggal: serial Excel / dd-mm-yyyy -> yyyy-mm-dd
+			'date' => ['date'],
+			// jam: serial Excel -> HH:MM
+			'time' => ['waktu'],
+
+			// Tanggal dan Shift boleh kosong, ikut baris di atasnya
+			'fill_down' => ['date', 'shift'],
+
+			// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('ketidaksesuaian')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where('shift', $r['shift'])
+				->where('waktu', $r['waktu'])
+				->where('nama_produk', $r['nama_produk'])
+				->where('ketidaksesuaian', $r['ketidaksesuaian'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', 1, '08:30', $produk_list[0] ?? 'Nama Produk', 'Warna tidak sesuai standar', 'Bahan baku berbeda lot', 'Produk di-hold dan diperiksa ulang', 'Sudah sesuai setelah pengecekan', 'Contoh catatan (opsional)'],
+				['', '', '14:15', $produk_list[0] ?? 'Nama Produk', 'Berat kurang', '', '', '', ''],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Satu baris = satu data ketidaksesuaian.',
+				'2. Tanggal: hari-bulan-tahun, contoh 11-12-2026. Shift: pilih dari dropdown (1, 2, atau 3).',
+				'3. Tanggal dan Shift boleh dikosongkan pada baris di bawahnya, otomatis ikut baris di atasnya.',
+				'4. Jam diisi format jam, contoh 08:30.',
+				'5. Nama Produk: pilih dari dropdown (sesuai master produk).',
+				'6. Tanggal, Shift, Jam, Nama Produk, dan Uraian Ketidaksesuaian wajib diisi.',
+				'7. Analisis Penyebab, Tindakan / Disposisi, Verifikasi, dan Catatan boleh dikosongkan.',
+				'8. Data dengan tanggal, shift, jam, produk, dan uraian yang sama dengan data di sistem akan dilewati.',
+				'9. Isi data di sheet "Data Import". Sheet ini hanya contoh.',
+				'10. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+			// sama seperti insert()
+			'transform' => function ($r) use ($username, $plant) {
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+				foreach (['nama_produk', 'ketidaksesuaian', 'penyebab', 'tindakan', 'verifikasi', 'catatan'] as $f) {
+					$r[$f] = trim((string) ($r[$f] ?? ''));
+				}
+				$r['uuid']            = Uuid::uuid4()->toString();
+				$r['username']        = $username;
+				$r['plant']           = $plant;
+				$r['status_produksi'] = '0';
+				$r['nama_produksi']   = null;
+				$r['status_spv']      = '0';
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('ketidaksesuaian_active', 'ketidaksesuaian');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date)', $tanggal);
@@ -216,14 +326,31 @@ class Ketidaksesuaian_model extends CI_Model {
 		return $data;
 	}
 
+	// public function get_distribusi($start, $end)
+	// {
+	// 	return $this->db
+	// 	->select('ketidaksesuaian AS nama, COUNT(*) AS jumlah')
+	// 	->from('ketidaksesuaian')
+	// 	->where('deleted_at IS NULL', null, false)  
+	// 	->where('is_audit', 0)                   
+	// 	->where('DATE(date) >=', $start)
+	// 	->where('DATE(date) <=', $end)
+	// 	->group_by('ketidaksesuaian')
+	// 	->order_by('jumlah', 'DESC')
+	// 	->get()->result_array();
+	// }
+
 	public function get_distribusi($start, $end)
 	{
+		// apply filter audit
+		apply_audit_filter('ketidaksesuaian_active', 'k');
+
 		return $this->db
-		->select('ketidaksesuaian AS nama, COUNT(*) AS jumlah')  
-		->from('ketidaksesuaian')               
+		->select('k.ketidaksesuaian AS nama, COUNT(*) AS jumlah')  
+		->from('ketidaksesuaian_active k')               
 		->where('date >=', $start)                
 		->where('date <=', $end)
-		->group_by('ketidaksesuaian')
+		->group_by('k.ketidaksesuaian')
 		->order_by('jumlah', 'DESC')
 		->get()->result_array();
 	}
@@ -348,7 +475,8 @@ class Ketidaksesuaian_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('ketidaksesuaian.deleted_at IS NOT NULL', null, false);
     		$this->db->where('ketidaksesuaian.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	// filter mode audit
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -369,7 +497,8 @@ class Ketidaksesuaian_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('ketidaksesuaian');
-    	} elseif ($this->audit_mode) {
+    	// filter mode audit
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM ketidaksesuaian_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = ketidaksesuaian.uuid)))", NULL, FALSE);
     	} else {
@@ -476,9 +605,10 @@ class Ketidaksesuaian_model extends CI_Model {
 
     	$status = $prod . '<br>' . $spv;
 
+    	$audit = is_mode_audit();
 		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('ketidaksesuaian/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

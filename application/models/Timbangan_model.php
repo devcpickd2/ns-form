@@ -11,7 +11,7 @@ class Timbangan_model extends CI_Model {
 			[
 				'field' => 'date',
 				'label' => 'Date',
-				'rules' => 'required'
+				'rules' => 'required' 
 			],
 			[
 				'field' => 'shift',
@@ -151,6 +151,10 @@ class Timbangan_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -165,6 +169,10 @@ class Timbangan_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('timbangan', [
@@ -205,10 +213,138 @@ class Timbangan_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+		return [
+			'table' => 'timbangan',
+
+			'mapping' => [
+				'Tanggal'        => 'date',
+				'Shift'          => 'shift',
+				'Kode Timbangan' => 'kode_timbangan',
+				'Model'          => 'model',
+				'Kapasitas (kg)' => 'kapasitas',
+				'Lokasi'         => 'lokasi',
+				'Standar (g)'    => 'peneraan_standar',
+				'Pukul'          => 'pukul',
+				'Hasil'          => 'hasil',
+				'Keterangan'     => 'keterangan',
+				'Catatan'        => 'catatan',
+			],
+
+			'rules' => [
+				'date'             => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'            => 'required|in_list[1,2,3]',
+				'kode_timbangan'   => 'required',
+				'model'            => 'required',
+				'kapasitas'        => 'required',
+				'lokasi'           => 'required',
+				'peneraan_standar' => 'required',
+			],
+
+			'master' => [
+				'shift' => ['1', '2', '3'],
+			],
+
+			// tanggal: serial Excel / dd-mm-yyyy -> yyyy-mm-dd
+			'date' => ['date'],
+			// jam: serial Excel -> HH:MM
+			'time' => ['pukul'],
+
+			// baris lanjutan (pemeriksaan ke-2 dst) boleh kosong di kolom ini
+			'fill_down' => ['date', 'shift', 'kode_timbangan'],
+
+			// baris dengan tanggal + shift + kode timbangan sama digabung jadi 1 data
+			'group' => ['date', 'shift', 'kode_timbangan'],
+
+			'combine' => function ($rows) {
+				$hasil = [];
+				$r     = [
+					'date'           => $rows[0]['date'] ?? '',
+					'shift'          => $rows[0]['shift'] ?? '',
+					'kode_timbangan' => $rows[0]['kode_timbangan'] ?? '',
+				];
+
+				// field data timbangan: ambil nilai pertama yang terisi dalam grup
+				foreach (['model', 'kapasitas', 'lokasi', 'peneraan_standar', 'keterangan', 'catatan'] as $f) {
+					$r[$f] = '';
+					foreach ($rows as $x) {
+						if (isset($x[$f]) && trim((string) $x[$f]) !== '') {
+							$r[$f] = trim((string) $x[$f]);
+							break;
+						}
+					}
+				}
+
+				foreach ($rows as $x) {
+					$pukul = trim((string) ($x['pukul'] ?? ''));
+					$h     = trim((string) ($x['hasil'] ?? ''));
+					if ($pukul === '' && $h === '') continue;
+					$hasil[] = ['pukul' => $pukul, 'hasil' => $h];
+				}
+
+				$r['peneraan_hasil'] = json_encode($hasil);
+				return $r;
+			},
+
+			// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('timbangan')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where('shift', $r['shift'])
+				->where('kode_timbangan', $r['kode_timbangan'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', 1, 'TM-01', 'Digital', 30, 'Area Mixing', 500, '08:00', 500, 'OK', 'Contoh catatan (opsional)'],
+				['', '', '', '', '', '', '', '12:00', 500, '', ''],
+				['', '', '', '', '', '', '', '16:00', 501, '', ''],
+				['', '', '', '', '', '', '', '20:00', 500, '', ''],
+				['', '', 'TM-02', 'Digital', 6, 'Area Packing', 100, '08:00', 100, '', ''],
+				['', '', '', '', '', '', '', '12:00', 100, '', ''],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Satu timbangan = beberapa baris. Satu baris untuk setiap pemeriksaan (Pukul + Hasil). Jumlah pemeriksaan tidak dibatasi.',
+				'2. Baris pertama tiap timbangan: isi Kode Timbangan, Model, Kapasitas, Lokasi, dan Standar. Baris di bawahnya cukup Pukul dan Hasil.',
+				'3. Tanggal dan Shift cukup diisi di baris pertama. Baris di bawahnya yang kosong otomatis ikut baris di atasnya.',
+				'4. Tanggal: hari-bulan-tahun, contoh 11-12-2026. Shift: pilih dari dropdown (1, 2, atau 3).',
+				'5. Pukul diisi format jam, contoh 08:00.',
+				'6. Untuk timbangan berikutnya, isi Kode Timbangan baru di baris pertama blok tersebut (tidak perlu baris kosong).',
+				'7. Keterangan dan Catatan boleh dikosongkan, cukup diisi sekali per timbangan.',
+				'8. Data dengan tanggal, shift, dan kode timbangan yang sudah ada di sistem akan dilewati.',
+				'9. Isi data di sheet "Data Import". Sheet ini hanya contoh.',
+				'10. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+			// sama seperti insert()
+			'transform' => function ($r) use ($username, $plant) {
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+				$r['uuid']            = Uuid::uuid4()->toString();
+				$r['username']        = $username;
+				$r['plant']           = $plant;
+				$r['status_produksi'] = '0';
+				$r['nama_produksi']   = null;
+				$r['status_spv']      = '0';
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('timbangan_active', 'timbangan');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date)', $tanggal);
@@ -355,7 +491,7 @@ class Timbangan_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('timbangan.deleted_at IS NOT NULL', null, false);
     		$this->db->where('timbangan.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -376,7 +512,7 @@ class Timbangan_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('timbangan');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM timbangan_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = timbangan.uuid)))", NULL, FALSE);
     	} else {
@@ -562,8 +698,10 @@ class Timbangan_model extends CI_Model {
     	$status = $prod . '<br>' . $spv;
 
 		// Kolom Action
+    	$audit = is_mode_audit();
+		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('timbangan/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

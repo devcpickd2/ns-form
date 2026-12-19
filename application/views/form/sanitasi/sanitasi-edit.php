@@ -1,5 +1,6 @@
 <?php 
-$is_audit = (int) $sanitasi->is_audit === 1; 
+// MODE AUDIT: tampilan dibuat seperti edit biasa
+$is_audit = (int) $sanitasi->is_audit === 1 && !is_mode_audit();
 $standar_handbasin = null;
 
 foreach ($audit_rules ?? [] as $rule) {

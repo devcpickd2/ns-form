@@ -16,7 +16,8 @@
     <?php endif ?> 
 
     <div class="card shadow mb-4">
-        <div class="card-header d-flex justify-content-between align-items-center mb-4 flex-wrap">
+        <div class="card-body">
+          <div class="d-sm-flex align-items-center justify-content-between mb-4">
             <h1 class="h3 mb-2 text-gray-800">Kebersihan Karyawan</h1>
             <div class="d-flex align-items-center flex-wrap" style="gap: 8px;">
                 <?php if (can_access('can access recycle')): ?>
@@ -29,6 +30,10 @@
                         <i class="fas fa-plus text-white-50"></i> Tambah
                     </a>
                 <?php endif; ?>
+                <?php if (can_access('can access import')): ?>
+                  <button type="button" class="btn btn-success shadow-sm" data-toggle="modal" data-target="#modalImport">
+                    <i class="fas fa-file-import"></i> Import Excel</button>
+                <?php endif; ?>    
                 <?php if (can_access('can access audit mode')): ?>
                     <a href="<?= base_url('kebersihankaryawan/audit') ?>" class="btn btn-audit" title="Audit Mode">
                         <i class="fas fa-user-shield btn-audit__icon"></i> Audit
@@ -36,60 +41,60 @@
                 <?php endif; ?>
             </div>
         </div>
-        <div class="card-body"> 
-            <div class="row mb-1">
-                <div class="col-md-6">
-                  <div class="table-responsive">
-                    <table class="table table-bordered table-sm text-sm">
-                      <thead class="bg-light text-center">
-                        <tr>
-                            <th colspan="2" class="bg-info text-white">Keterangan Pemeriksaan</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr>
-                            <td>1. Seragam</td>
-                            <td>5. Perhiasan</td> 
-                        </tr>
-                        <tr>
-                            <td>2. Apron</td>
-                            <td>6. Masker</td>
-                        </tr>
-                        <tr>
-                            <td>3. Tangan dan Kuku</td>
-                            <td>7. Topi / Hairnet</td>
-                        </tr>
-                        <tr>
-                            <td>4. Kosmetik</td>
-                            <td>8. Sepatu Kerja</td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+        <hr> 
+        <div class="row mb-1">
+            <div class="col-md-6">
+              <div class="table-responsive">
+                <table class="table table-bordered table-sm text-sm">
+                  <thead class="bg-light text-center">
+                    <tr>
+                        <th colspan="2" class="bg-info text-white">Keterangan Pemeriksaan</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <td>1. Seragam</td>
+                        <td>5. Perhiasan</td> 
+                    </tr>
+                    <tr>
+                        <td>2. Apron</td>
+                        <td>6. Masker</td>
+                    </tr>
+                    <tr>
+                        <td>3. Tangan dan Kuku</td>
+                        <td>7. Topi / Hairnet</td>
+                    </tr>
+                    <tr>
+                        <td>4. Kosmetik</td>
+                        <td>8. Sepatu Kerja</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-        <div class="col-md-6">
-          <div class="table-responsive">
-            <table class="table table-bordered table-sm text-sm">
-              <thead class="bg-light text-center">
-                <tr>
-                  <th colspan="2" class="bg-info text-white">Simbol Keterangan</th>
-              </tr>
-          </thead>
-          <tbody> 
+    </div>
+    <div class="col-md-6">
+      <div class="table-responsive">
+        <table class="table table-bordered table-sm text-sm">
+          <thead class="bg-light text-center">
             <tr>
-                <td class="text-center">✔️</td>
-                <td>Ok</td>
-            </tr>
-            <tr>
-                <td class="text-center">❌</td>
-                <td>Tidak Ok</td>
-            </tr>
-            <tr>
-                <td class="text-center">−</td>
-                <td>Tidak ada / Tidak digunakan</td>
-            </tr>
-        </tbody>
-    </table>
+              <th colspan="2" class="bg-info text-white">Simbol Keterangan</th>
+          </tr>
+      </thead>
+      <tbody> 
+        <tr>
+            <td class="text-center">✔️</td>
+            <td>Ok</td>
+        </tr>
+        <tr>
+            <td class="text-center">❌</td>
+            <td>Tidak Ok</td>
+        </tr>
+        <tr>
+            <td class="text-center">−</td>
+            <td>Tidak ada / Tidak digunakan</td>
+        </tr>
+    </tbody>
+</table>
 </div>
 </div>
 </div>
@@ -214,6 +219,90 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modalImport" tabindex="-1" role="dialog" aria-labelledby="modalImportTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+        <form class="modal-content border-0 shadow-lg" id="formImport" action="<?= base_url('kebersihankaryawan/import-excel') ?>" method="post" enctype="multipart/form-data">
+            <?php if (config_item('csrf_protection')): ?>
+                <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+            <?php endif; ?>
+
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title" id="modalImportTitle"><i class="fas fa-file-import mr-2"></i>Import Data Kebersihan Karyawan</h5>
+                <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+
+            <div class="modal-body p-4">
+                <div class="d-flex align-items-center justify-content-between border rounded p-3 mb-3 bg-light">
+                    <div class="mr-2">
+                        <div class="font-weight-bold text-gray-800">1. Siapkan template</div>
+                        <small class="text-muted">Isi data di sheet <b>Data Import</b>, lalu simpan.</small>
+                    </div>
+                    <a href="<?= base_url('kebersihankaryawan/download-template') ?>" class="btn btn-outline-success btn-sm text-nowrap">
+                        <i class="fas fa-download mr-1"></i> Template
+                    </a>
+                </div>
+
+                <div class="font-weight-bold text-gray-800 mb-2">2. Upload file</div>
+                <div class="import-drop" id="importDrop">
+                    <input type="file" name="file" id="importFile" accept=".xlsx,.xls" required>
+                    <i class="fas fa-cloud-upload-alt fa-2x text-success mb-2" id="importIcon"></i>
+                    <div class="font-weight-bold text-gray-800 text-break" id="importName">Klik atau tarik file ke sini</div>
+                    <small class="text-muted" id="importInfo">Format .xlsx / .xls, maksimal 10MB</small>
+                </div>
+            </div>
+
+            <div class="modal-footer">
+                <button type="button" class="btn btn-light border" data-dismiss="modal">Batal</button>
+                <button type="submit" class="btn btn-success px-4" id="importSubmit" disabled>
+                    <i class="fas fa-upload mr-1"></i> Import
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+    $(function () {
+        var $drop = $('#importDrop'), $btn = $('#importSubmit');
+
+        function resetImport() {
+            $('#formImport')[0].reset();
+            $drop.removeClass('has-file is-active');
+            $('#importIcon').attr('class', 'fas fa-cloud-upload-alt fa-2x text-success mb-2');
+            $('#importName').text('Klik atau tarik file ke sini');
+            $('#importInfo').attr('class', 'text-muted').text('Format .xlsx / .xls, maksimal 10MB');
+            $btn.prop('disabled', true).html('<i class="fas fa-upload mr-1"></i> Import');
+        }
+
+        $('#importFile').on('change', function () {
+            var f = this.files[0];
+            if (!f) return resetImport();
+
+            var error = !/\.xlsx?$/i.test(f.name) ? 'File harus .xlsx atau .xls'
+            : f.size > 10 * 1024 * 1024 ? 'Ukuran file lebih dari 10MB' : '';
+            if (error) {
+                resetImport();
+                $('#importInfo').attr('class', 'text-danger').text(error);
+                return;
+            }
+
+            $drop.addClass('has-file').removeClass('is-active');
+            $('#importIcon').attr('class', 'fas fa-file-excel fa-2x text-success mb-2');
+            $('#importName').text(f.name);
+            $('#importInfo').attr('class', 'text-muted').text((f.size / 1024).toFixed(1) + ' KB · klik untuk ganti file');
+            $btn.prop('disabled', false);
+        }).on('dragenter', function () { $drop.addClass('is-active'); })
+        .on('dragleave drop', function () { $drop.removeClass('is-active'); });
+
+        // cegah klik dobel (data bisa masuk dua kali)
+        $('#formImport').on('submit', function () {
+            $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
+        });
+
+        $('#modalImport').on('hidden.bs.modal', resetImport);
+    });
+</script>
 
 <script>
     $(document).ready(function () {

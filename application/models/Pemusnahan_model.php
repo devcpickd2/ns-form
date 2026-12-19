@@ -17,7 +17,7 @@ class Pemusnahan_model extends CI_Model {
 				'label' => 'Product',
 				'rules' => 'required'
 			],
-			[ 
+			[  
 				'field' => 'kode_produksi',
 				'label' => 'Product Code',
 				'rules' => 'required'
@@ -28,7 +28,7 @@ class Pemusnahan_model extends CI_Model {
 				'rules' => 'required'
 			],
 			[
-				'field' => 'analisa',
+				'field' => 'analisa', 
 				'label' => 'Anlysis' 
 			],
 			[
@@ -98,9 +98,9 @@ class Pemusnahan_model extends CI_Model {
 	public function verifikasi_update($uuid, $status, $catatan)
 	{
 		$this->db->where('uuid', $uuid);
-		$this->db->where('is_audit', 0);
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		$this->db->where('is_audit', is_mode_audit() ? 1 : 0);
 		$this->db->where('deleted_at IS NULL', null, false);
-
 		$this->db->group_start();
 		$this->db->where('status_spv', '0');
 		$this->db->or_where('status_spv', '');
@@ -149,6 +149,81 @@ class Pemusnahan_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+		return [
+			'table' => 'pemusnahan',
+
+			'mapping' => [
+				'Tanggal'       => 'date',
+				'Nama Produk'   => 'nama_produk',
+				'Kode Produksi' => 'kode_produksi',
+				'Best Before'   => 'best_before',
+				'Analisa'       => 'analisa',
+				'Keterangan'    => 'keterangan',
+			],
+
+			'rules' => [
+				'date'          => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'nama_produk'   => 'required',
+				'kode_produksi' => 'required',
+				'best_before'   => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+			],
+
+			'date' => ['date', 'best_before'],
+
+		// Tanggal cukup diisi di baris pertama
+			'fill_down' => ['date'],
+
+		// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('pemusnahan')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where('nama_produk', $r['nama_produk'])
+				->where('kode_produksi', $r['kode_produksi'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', 'Lada Putih Bubuk 100 g', 'LPB-1112-01', '11-12-2027', 'Kemasan bocor', ''],
+				['', 'Merica Bubuk 50 g', 'MRB-1112-02', '11-06-2027', 'Melewati batas kadar air', 'Dimusnahkan di TPS'],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Isi data di sheet "Data Import" mulai baris ke-2. Sheet ini hanya contoh dan tidak ikut diimport.',
+				'2. Kolom bertanda * wajib diisi.',
+				'3. Tanggal cukup diisi di baris pertama. Baris di bawahnya yang kosong otomatis ikut baris di atasnya.',
+				'4. Tanggal dan Best Before: hari-bulan-tahun, contoh 11-12-2026.',
+				'5. Satu baris = satu produk yang dimusnahkan.',
+				'6. Analisa dan Keterangan boleh dikosongkan.',
+				'7. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+		// sama seperti insert() (form ini hanya verifikasi SPV, tanpa approve Produksi)
+			'transform' => function ($r) use ($username, $plant) {
+				if (isset($r['kode_produksi'])) {
+					$r['kode_produksi'] = (string) $r['kode_produksi'];
+				}
+				foreach (['analisa', 'keterangan'] as $f) {
+					if (!isset($r[$f])) $r[$f] = '';
+				}
+
+				$r['uuid']       = Uuid::uuid4()->toString();
+				$r['username']   = $username;
+				$r['plant']      = $plant;
+				$r['status_spv'] = '0';
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("
@@ -156,13 +231,13 @@ class Pemusnahan_model extends CI_Model {
 			COALESCE(SUM(status_spv = '1'), 0) AS verified
 			", false);
 
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('pemusnahan_active', 'pemusnahan');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date) =', $tanggal, false);
 		}
 
-		$r = $this->db->get('pemusnahan_active')->row();
+		$r = $this->db->get('pemusnahan_active pemusnahan')->row();
 
 		return [
 			'total'    => (int) $r->total,
@@ -301,7 +376,7 @@ class Pemusnahan_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('pemusnahan.deleted_at IS NOT NULL', null, false);
     		$this->db->where('pemusnahan.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -322,7 +397,7 @@ class Pemusnahan_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('pemusnahan');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM pemusnahan_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = pemusnahan.uuid)))", NULL, FALSE);
     	} else {
@@ -417,9 +492,10 @@ class Pemusnahan_model extends CI_Model {
 
     	$status = $spv;
 
+    	$audit = is_mode_audit();
 		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('pemusnahan/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

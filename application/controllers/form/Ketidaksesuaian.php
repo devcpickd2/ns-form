@@ -18,7 +18,7 @@ class Ketidaksesuaian extends CI_Controller {
 		$this->load->model('data_form_model');
 		$this->load->model('produk_model');
 		$this->load->library('datatable_ssr');
-		if(!$this->auth_model->current_user()){
+		if(!$this->auth_model->current_user()){ 
 			redirect('login');
 		}
 	} 
@@ -32,7 +32,7 @@ class Ketidaksesuaian extends CI_Controller {
 		$data = ['active_nav' => 'ketidaksesuaian'];
 
 		$this->load->view('partials/head', $data);
-		$this->load->view('form/ketidaksesuaian/ketidaksesuaian', $data);
+		$this->load->view('form/ketidaksesuaian/ketidaksesuaian', $data); 
 		$this->load->view('partials/footer');
 	}
 
@@ -75,8 +75,9 @@ class Ketidaksesuaian extends CI_Controller {
 		if ($this->form_validation->run() == TRUE) {
 			if ((int) $ketidaksesuaian->is_audit === 1) {
 				$update = $this->ketidaksesuaian_model->update_audit($uuid);
-				$success_msg = 'Data Audit Ketidaksesuaian Produk berhasil di Update';
-				$error_msg = 'Data Audit Ketidaksesuaian Produk gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Ketidaksesuaian Produk berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Ketidaksesuaian Produk gagal di Update';
 			} else {
 				$update = $this->ketidaksesuaian_model->update($uuid);
 				$success_msg = 'Data Ketidaksesuaian Produk berhasil di Update';
@@ -89,10 +90,9 @@ class Ketidaksesuaian extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ((int) $ketidaksesuaian->is_audit === 1) {
+			if ((int) $ketidaksesuaian->is_audit === 1 && !is_mode_audit()) {
 				redirect('ketidaksesuaian/audit');
 			}
-
 			redirect('ketidaksesuaian');
 		}
 
@@ -237,6 +237,11 @@ class Ketidaksesuaian extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->ketidaksesuaian_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->ketidaksesuaian_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -246,6 +251,11 @@ class Ketidaksesuaian extends CI_Controller {
 	{
 		if (!can_access('can access approve button')) {
 			return $this->_json(false, 'Tidak punya akses');
+		}
+
+		$uuid = uuid_audit($this->ketidaksesuaian_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
 		}
 
 		return $this->ketidaksesuaian_model->approve_produksi($uuid)
@@ -298,6 +308,45 @@ class Ketidaksesuaian extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->ketidaksesuaian_model->import_config(), 'Template_Ketidaksesuaian.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('ketidaksesuaian');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->ketidaksesuaian_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('ketidaksesuaian');
+	}
+
 	public function summary()
 	{
 		$s = $this->ketidaksesuaian_model->get_summary($this->input->get('tanggal'));
@@ -333,7 +382,7 @@ class Ketidaksesuaian extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'ketidaksesuaian/audit' : 'ketidaksesuaian');
+			redirect($audit && !is_mode_audit() ? 'ketidaksesuaian/audit' : 'ketidaksesuaian');
 		}
 
 		$data['ketidaksesuaian'] = $ketidaksesuaian_data_verif;

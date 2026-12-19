@@ -1,4 +1,7 @@
-<?php $is_audit = (int) $pemusnahan->is_audit === 1; ?>
+<?php
+// MODE AUDIT: tampilan dibuat seperti edit biasa
+$is_audit = (int) $pemusnahan->is_audit === 1 && !is_mode_audit();
+?>
 
 <div class="container-fluid">
     <?php if ($is_audit): ?>

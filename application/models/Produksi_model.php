@@ -21,11 +21,11 @@ class Produksi_model extends CI_Model {
 				'field' => 'nama_produk',
 				'label' => 'Produk Name', 
 				'rules' => 'required'
-			],
+			], 
 			[
 				'field' => 'kode_produksi',
 				'label' => 'Product Code',
-				'rules' => 'required'
+				'rules' => 'required' 
 			],	
 			[
 				'field' => 'hasil_mixing',
@@ -38,6 +38,10 @@ class Produksi_model extends CI_Model {
 			[
 				'field' => 'waktu_selesai_mixing',
 				'label' => 'End of mixing'
+			],
+			[
+				'field' => 'kadar_garam',
+				'label' => 'Salinity'
 			],
 			[
 				'field' => 'sens_rasa',
@@ -71,6 +75,7 @@ class Produksi_model extends CI_Model {
 		$hasil_mixing = $this->input->post('hasil_mixing');
 		$waktu_mulai_mixing = $this->input->post('waktu_mulai_mixing');
 		$waktu_selesai_mixing = $this->input->post('waktu_selesai_mixing');
+		$kadar_garam = $this->input->post('kadar_garam');
 		$sens_rasa = $this->input->post('sens_rasa');
 		$sens_aroma = $this->input->post('sens_aroma');
 		$sens_tekstur = $this->input->post('sens_tekstur');
@@ -120,6 +125,7 @@ class Produksi_model extends CI_Model {
 			'hasil_mixing' => $hasil_mixing,
 			'waktu_mulai_mixing' => $waktu_mulai_mixing,
 			'waktu_selesai_mixing' => $waktu_selesai_mixing,
+			'kadar_garam' => $kadar_garam,
 			'premix' => json_encode($premix),
 			'raw_mat' => json_encode($raw_mat),
 			'sens_rasa' => $sens_rasa,
@@ -146,6 +152,7 @@ class Produksi_model extends CI_Model {
 			'hasil_mixing'        => $this->input->post('hasil_mixing'),
 			'waktu_mulai_mixing'  => $this->input->post('waktu_mulai_mixing'),
 			'waktu_selesai_mixing'=> $this->input->post('waktu_selesai_mixing'),
+			'kadar_garam'		  => $this->input->post('kadar_garam'),
 			'sens_rasa'           => $this->input->post('sens_rasa'),
 			'sens_aroma'          => $this->input->post('sens_aroma'),
 			'sens_tekstur'        => $this->input->post('sens_tekstur'),
@@ -287,6 +294,10 @@ class Produksi_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -301,6 +312,10 @@ class Produksi_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('mixing', [
@@ -341,132 +356,466 @@ class Produksi_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
-	public function get_summary($tanggal = null)
+	public function import_config($produk_uuid = null)
 	{
-		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
 
-		if (!empty($tanggal)) {
-			$this->db->where('DATE(date)', $tanggal);
+		// produk yang dipilih saat unduh template (hanya untuk mengisi template)
+		$produk = $produk_uuid ? $this->db->get_where('produk', ['uuid' => $produk_uuid])->row() : null;
+		$spec   = $produk ? json_decode($produk->spesifikasi ?? '{}', true) : [];
+		if (!is_array($spec)) $spec = [];
+		$nama_produk_tpl = $produk ? $produk->nama_produk : '';
+
+		// peta nama produk -> uuid (untuk membaca kolom Nama Produk saat import)
+		$produk_map = [];
+		foreach ($this->db->get('produk')->result() as $p) {
+			$produk_map[strtolower(trim($p->nama_produk))] = $p->uuid;
 		}
 
-		$r = $this->db->get('mixing_active mixing')->row();
+		// daftar bahan dari spesifikasi (sama seperti renderBahan di form tambah)
+		$bahan = [];
+		foreach (['Raw Material' => 'raw', 'Premix' => 'premix'] as $jenis => $key) {
+			foreach (($spec[$key] ?? []) as $v) {
+				$bahan[] = [$jenis, $v['nama'] ?? '', $v['kode'] ?? '', $v['berat'] ?? ''];
+			}
+		}
+
+		$jenis_packing  = ['Per Pack', 'Per Renceng', 'Per Inner Box', 'Per Binded'];
+		$kosong_packing = ['', '', '', '', '', '', '', '', '', '']; // 10 kolom packing
+
+		//urutan kolom: Nama Produk, Tanggal, Shift, Kode Produksi, Jenis, Nama Bahan, Kode Bahan, Berat,
+		//   Sensori Bahan, Hasil Mixing, Mulai, Selesai, Kadar Garam
+		//   Rasa, Aroma, Warna, Tekstur, Catatan,
+		//   Tgl Packing, Shift Packing, Pukul Packing, Kondisi Produk, Kondisi Seal, Jenis Kemasan,
+		//   Berat Kemasan, Berat Kotor Karton, Kondisi Seal Karton, Labelisasi Karton
+		$prefill = [];
+		foreach ($bahan as $i => $b) {
+			$prefill[] = array_merge(
+				[$i === 0 ? $nama_produk_tpl : '', '', '', '', $b[0], $b[1], $b[2], $b[3], '', '', '', '', '', '', '', '', '', ''],
+				$kosong_packing
+			);
+		}
+
+		$example = [];
+		foreach (array_slice($bahan, 0, 3) as $i => $b) {
+			$first = $i === 0;
+			$example[] = array_merge([
+				$first ? $nama_produk_tpl : '',
+				$first ? '11-12-2026' : '',
+				$first ? 1 : '',
+				$first ? 'KODE-001' : '',
+				$b[0], $b[1], $b[2], $b[3],
+				'Oke',
+				$first ? 'Oke' : '',
+				$first ? '08:00' : '',
+				$first ? '08:20' : '',
+				$first ? '3.5' : '', // Kadar Garam
+				$first ? 'Oke' : '', $first ? 'Oke' : '', $first ? 'Oke' : '', $first ? 'Oke' : '',
+				$first ? 'Contoh catatan (opsional)' : '',
+			], $first
+			? ['11-12-2026', 1, '10:00', 'Oke', 'Oke', 'Per Pack', 25.5, 6000, 'Oke', '(tempel gambar di sini)']
+			: $kosong_packing);
+		}
 
 		return [
-			'total'    => (int) $r->total,
-			'approved' => (int) $r->approved,
-			'verified' => (int) $r->verified
-		];
+			'table' => 'mixing',
+
+			'mapping' => [
+				'Nama Produk'          => 'nama_produk',
+				'Tanggal'              => 'date',
+				'Shift'                => 'shift',
+				'Kode Produksi'        => 'kode_produksi',
+				'Jenis'                => 'jenis',
+				'Nama Bahan'           => 'bahan_nama',
+				'Kode Bahan'           => 'bahan_kode',
+				'Berat (Kg)'           => 'bahan_berat',
+				'Sensori Bahan'        => 'bahan_sens',
+				'Hasil Mixing'         => 'hasil_mixing',
+				'Waktu Mulai Mixing'   => 'waktu_mulai_mixing',
+				'Waktu Selesai Mixing' => 'waktu_selesai_mixing',
+				'Kadar Garam' 		   => 'kadar_garam',
+				'Sensori Rasa'         => 'sens_rasa',
+				'Sensori Aroma'        => 'sens_aroma',
+				'Sensori Warna'        => 'sens_warna',
+				'Sensori Tekstur'      => 'sens_tekstur',
+				'Catatan'              => 'catatan',
+				// packing (opsional)
+				'Tanggal Packing'      => 'date_packing',
+				'Shift Packing'        => 'shift_packing',
+				'Pukul Packing'        => 'pukul_packing',
+				'Kondisi Produk'       => 'kondisi_produk',
+				'Kondisi Seal'         => 'kondisi_seal',
+				'Jenis Kemasan'        => 'jenis_packing',
+				'Berat Kemasan (g)'    => 'berat',
+				'Berat Kotor Karton'   => 'berat_kotor_karton',
+				'Kondisi Seal Karton'  => 'kondisi_seal_karton',
+				'Labelisasi Karton'    => 'labelisasi_karton',
+			],
+
+			'rules' => [
+				'date'          => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'         => 'required|in_list[1,2,3]',
+				'nama_produk'   => 'required',
+				'kode_produksi' => 'required',
+			],
+
+			// dropdown di template
+			'master' => [
+				'shift'               => ['1', '2', '3'],
+				'bahan_sens'          => ['Oke', 'Tidak'],
+				'hasil_mixing'        => ['Oke', 'Tidak Oke'],
+				'sens_rasa'           => ['Oke', 'Tidak'],
+				'sens_aroma'          => ['Oke', 'Tidak'],
+				'sens_warna'          => ['Oke', 'Tidak'],
+				'sens_tekstur'        => ['Oke', 'Tidak'],
+				'shift_packing'       => ['1', '2', '3'],
+				'kondisi_produk'      => ['Oke', 'Tidak Oke'],
+				'kondisi_seal'        => ['Oke', 'Tidak Oke'],
+				'jenis_packing'       => $jenis_packing,
+				'kondisi_seal_karton' => ['Oke', 'Tidak Oke'],
+			],
+
+			'date'    => ['date', 'date_packing'],
+			'time'    => ['waktu_mulai_mixing', 'waktu_selesai_mixing', 'pukul_packing'],
+			'prefill' => $prefill,
+
+			// baris lanjutan boleh kosong di kolom ini
+			'fill_down' => ['nama_produk', 'date', 'shift', 'kode_produksi'],
+
+			// 1 blok baris (produk + tanggal + shift + kode produksi sama) = 1 data produksi
+			'group' => ['nama_produk', 'date', 'shift', 'kode_produksi'],
+
+			// gambar labelisasi karton: ditempel di sel baris pertama blok
+			'image' => [
+				'field' => 'labelisasi_karton',
+				'dir'   => FCPATH . 'uploads/packing/',
+			],
+
+			'combine' => function ($rows) use ($produk_map, $jenis_packing) {
+				// nilai pertama yang terisi dalam blok
+				$first = function ($f) use ($rows) {
+					foreach ($rows as $x) {
+						if (isset($x[$f]) && trim((string) $x[$f]) !== '') return trim((string) $x[$f]);
+					}
+					return '';
+				};
+
+				// produk: nama -> uuid
+				$nama_asli   = (string) ($rows[0]['nama_produk'] ?? '');
+				$uuid_produk = $produk_map[strtolower(trim($nama_asli))] ?? '';
+
+				$raw    = [];
+				$premix = [];
+				foreach ($rows as $x) {
+					$nama = trim((string) ($x['bahan_nama'] ?? ''));
+					if ($nama === '') continue;
+
+					$item = [
+						'nama'  => $nama,
+						'kode'  => trim((string) ($x['bahan_kode'] ?? '')),
+						'berat' => trim((string) ($x['bahan_berat'] ?? '')),
+						'sens'  => strtolower(trim((string) ($x['bahan_sens'] ?? ''))) === 'tidak' ? 'tidak' : 'oke',
+					];
+					if (strpos(strtolower(trim((string) ($x['jenis'] ?? ''))), 'premix') === 0) {
+						$premix[] = $item;
+					} else {
+						$raw[] = $item;
+					}
+				}
+
+				$hm   = strtolower($first('hasil_mixing'));
+				$sens = function ($f) use ($first) {
+					return strtolower($first($f)) === 'tidak' ? 'tidak' : 'oke';
+				};
+
+				$kadar_garam = $first('kadar_garam');
+
+				if ($kadar_garam !== '' && !is_numeric($kadar_garam)) {
+					return [
+						'_error' => 'Kadar Garam harus berupa angka'
+					];
+				}
+
+				$r = [
+					'date'                 => $rows[0]['date'] ?? '',
+					'shift'                => $rows[0]['shift'] ?? '',
+					'kode_produksi'        => $rows[0]['kode_produksi'] ?? '',
+					'nama_produk'          => $uuid_produk,
+					'hasil_mixing'         => ($hm === 'tidak oke' || $hm === 'tidak') ? 'Tidak Oke' : 'Oke',
+					'waktu_mulai_mixing'   => $first('waktu_mulai_mixing') ?: null,
+					'waktu_selesai_mixing' => $first('waktu_selesai_mixing') ?: null,
+					'kadar_garam' 		   => $kadar_garam !== '' ? $kadar_garam : null,
+					'sens_rasa'            => $sens('sens_rasa'),
+					'sens_aroma'           => $sens('sens_aroma'),
+					'sens_warna'           => $sens('sens_warna'),
+					'sens_tekstur'         => $sens('sens_tekstur'),
+					'catatan'              => $first('catatan'),
+					'raw_mat'              => json_encode($raw),
+					'premix'               => json_encode($premix),
+				];
+
+				if ($uuid_produk === '') {
+					$r['_error'] = $nama_asli === ''
+					? 'Nama Produk kosong'
+					: 'Produk "' . html_escape($nama_asli) . '" tidak ditemukan di master produk';
+					return $r;
+				}
+
+				// ---- packing (opsional) ----
+				$pk = [];
+				foreach (['date_packing', 'shift_packing', 'pukul_packing', 'kondisi_produk', 'kondisi_seal',
+					'jenis_packing', 'berat', 'berat_kotor_karton', 'kondisi_seal_karton'] as $f) {
+					$pk[$f] = $first($f);
+			}
+
+			if (implode('', $pk) !== '') {
+				$label = [
+					'date_packing' => 'Tanggal Packing', 'shift_packing' => 'Shift Packing', 'pukul_packing' => 'Pukul Packing',
+					'kondisi_produk' => 'Kondisi Produk', 'kondisi_seal' => 'Kondisi Seal', 'jenis_packing' => 'Jenis Kemasan',
+					'berat' => 'Berat Kemasan', 'berat_kotor_karton' => 'Berat Kotor Karton',
+				];
+				$kurang = [];
+				foreach ($label as $f => $l) {
+					if ($pk[$f] === '') $kurang[] = $l;
+				}
+				if ($kurang) {
+					$r['_error'] = 'Data packing belum lengkap, kolom kosong: ' . implode(', ', $kurang);
+					return $r;
+				}
+
+				if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $pk['date_packing'])) {
+					$r['_error'] = 'Tanggal Packing tidak valid (gunakan format 11-12-2026)';
+					return $r;
+				}
+				if (!in_array($pk['shift_packing'], ['1', '2', '3'], false)) {
+					$r['_error'] = 'Shift Packing harus 1, 2, atau 3';
+					return $r;
+				}
+
+				$kondisi = function ($v) {
+					$v = strtolower(trim($v));
+					if ($v === 'oke') return 'Oke';
+					if ($v === 'tidak oke' || $v === 'tidak') return 'Tidak Oke';
+					return null;
+				};
+				foreach (['kondisi_produk', 'kondisi_seal'] as $f) {
+					$val = $kondisi($pk[$f]);
+					if ($val === null) {
+						$r['_error'] = $label[$f] . ' harus Oke / Tidak Oke';
+						return $r;
+					}
+					$pk[$f] = $val;
+				}
+				if ($pk['kondisi_seal_karton'] !== '') {
+					$val = $kondisi($pk['kondisi_seal_karton']);
+					if ($val === null) {
+						$r['_error'] = 'Kondisi Seal Karton harus Oke / Tidak Oke';
+						return $r;
+					}
+					$pk['kondisi_seal_karton'] = $val;
+				}
+
+				$jenis = null;
+				foreach ($jenis_packing as $j) {
+					if (strtolower($j) === strtolower($pk['jenis_packing'])) $jenis = $j;
+				}
+				if ($jenis === null) {
+					$r['_error'] = 'Jenis Kemasan harus salah satu dari: ' . implode(', ', $jenis_packing);
+					return $r;
+				}
+				$pk['jenis_packing'] = $jenis;
+
+				if (!is_numeric($pk['berat']) || !is_numeric($pk['berat_kotor_karton'])) {
+					$r['_error'] = 'Berat Kemasan dan Berat Kotor Karton harus berupa angka';
+					return $r;
+				}
+
+				$pk['shift_packing'] = (string) (int) $pk['shift_packing'];
+				$pk['pukul_packing'] = date('H:i:s', strtotime($pk['pukul_packing']));
+
+				$r = array_merge($r, $pk);
+			}
+
+			return $r;
+		},
+
+			// true = sudah ada di database, baris dilewati
+		'exists' => function ($r) {
+			return $this->db->from('mixing')
+			->where('plant', $r['plant'])
+			->where('DATE(date)', $r['date'])
+			->where('shift', $r['shift'])
+			->where('nama_produk', $r['nama_produk'])
+			->where('kode_produksi', $r['kode_produksi'])
+			->where('is_audit', 0)
+			->where('deleted_at IS NULL', null, false)
+			->count_all_results() > 0;
+		},
+
+		'example' => $example,
+
+		'notes' => [
+			'CARA MENGISI:',
+			'1. Kolom Nama Produk dan daftar Raw Material / Premix terisi otomatis dari spesifikasi produk. Jangan ubah kolom Nama Produk, Jenis, dan Nama Bahan.',
+			'2. Isi Tanggal, Shift, dan Kode Produksi di baris pertama. Baris di bawahnya yang kosong otomatis ikut baris di atasnya.',
+			'3. Tanggal: hari-bulan-tahun, contoh 11-12-2026. Shift: pilih dari dropdown (1, 2, atau 3).',
+			'4. Kode Bahan dan Berat sudah terisi dari spesifikasi dan boleh diubah. Sensori Bahan: Oke / Tidak (kosong = Oke).',
+			'5. Hasil Mixing, Waktu Mixing, Kadar Garam, Sensori Rasa/Aroma/Warna/Tekstur, dan Catatan cukup diisi di baris pertama. Waktu boleh kosong.',
+			'6. Waktu mixing dan Pukul Packing diisi format jam, contoh 08:00.',
+			'7. DATA PACKING (opsional): isi kolom Tanggal Packing sampai Labelisasi Karton di baris pertama blok. Jika dikosongkan semua, data tercatat "Belum Dikemas".',
+			'8. Jika packing diisi, wajib lengkap: Tanggal, Shift, Pukul, Kondisi Produk, Kondisi Seal, Jenis Kemasan, Berat Kemasan, Berat Kotor Karton. Kondisi Seal Karton dan gambar boleh kosong.',
+			'9. Labelisasi Karton: tempel gambar (Insert > Pictures > Place in Cell) di sel kolom Labelisasi Karton pada baris pertama blok. Hanya gambar, file PDF diunggah lewat tombol Packing.',
+			'10. Kolom Catatan dipakai bersama untuk data produksi dan packing.',
+			'11. Untuk kode produksi lain: salin seluruh blok bahan ke bawah, lalu isi Tanggal, Shift, dan Kode Produksi baru di baris pertama blok tersebut.',
+			'12. Satu file boleh berisi beberapa produk: salin blok produk lain (unduh template produk itu) ke sheet Data Import.',
+			'13. Data dengan tanggal, shift, produk, dan kode produksi yang sudah ada di sistem akan dilewati.',
+			'14. Jangan mengubah atau menghapus header (baris pertama).',
+		],
+
+			// sama seperti insert()
+		'transform' => function ($r) use ($username, $plant) {
+			if (isset($r['shift']) && is_numeric($r['shift'])) {
+				$r['shift'] = (string) (int) $r['shift'];
+			}
+			$r['kode_produksi']   = trim((string) ($r['kode_produksi'] ?? ''));
+			$r['uuid']            = Uuid::uuid4()->toString();
+			$r['username']        = $username;
+			$r['plant']           = $plant;
+			$r['status_produksi'] = '0';
+			$r['nama_produksi']   = null;
+			$r['status_spv']      = '0';
+			return $r;
+		},
+	];
+}
+
+public function get_summary($tanggal = null)
+{
+	$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
+	apply_audit_filter('mixing_active', 'mixing');
+
+	if (!empty($tanggal)) {
+		$this->db->where('DATE(date)', $tanggal);
 	}
 
-	public function get_all()
-	{
-		$this->db->select('mixing.*, produk.nama_produk'); 
-		$this->db->from('mixing_active mixing');
-		$this->db->where('mixing.is_audit', 0);
-		$this->db->join('produk', 'produk.uuid = mixing.nama_produk', 'left');  
-		$this->db->order_by('mixing.created_at', 'DESC');
+	$r = $this->db->get('mixing_active mixing')->row();
 
-		return $this->db->get()->result();
+	return [
+		'total'    => (int) $r->total,
+		'approved' => (int) $r->approved,
+		'verified' => (int) $r->verified
+	];
+}
+
+public function get_all()
+{
+	$this->db->select('mixing.*, produk.nama_produk'); 
+	$this->db->from('mixing_active mixing');
+	$this->db->where('mixing.is_audit', 0);
+	$this->db->join('produk', 'produk.uuid = mixing.nama_produk', 'left');  
+	$this->db->order_by('mixing.created_at', 'DESC');
+
+	return $this->db->get()->result();
+}
+
+public function get_produksi()
+{
+	$this->db->where('mixing.is_audit', 0);
+	$this->db->order_by('created_at', 'DESC');
+	$data = $this->db->get('mixing_active mixing')->result();
+	return $data;
+}
+
+public function get_by_uuid($uuid)
+{
+	$this->db->select('m.*, p.nama_produk as nama_produk_asli');
+	$this->db->from('mixing_active m');
+	$this->db->join('produk p', 'm.nama_produk = p.uuid', 'left');
+	$this->db->where('m.uuid', $uuid);
+	$data = $this->db->get()->row();
+
+	if ($data) {
+		$data->raw_mat = !empty($data->raw_mat) ? json_decode($data->raw_mat) : [];
+		$data->premix  = !empty($data->premix) ? json_decode($data->premix) : [];
 	}
 
-	public function get_produksi()
-	{
-		$this->db->where('mixing.is_audit', 0);
-		$this->db->order_by('created_at', 'DESC');
-		$data = $this->db->get('mixing_active mixing')->result();
-		return $data;
+	return $data;
+}
+
+public function get_latest_today() {
+	$plant = $this->session->userdata('plant');
+	$this->db->select('mixing.*, produk.nama_produk'); 
+	$this->db->from('mixing_active mixing');
+	apply_audit_filter('mixing_active', 'mixing');
+	$this->db->join('produk', 'produk.uuid = mixing.nama_produk'); 
+	$this->db->where('mixing.date', date('Y-m-d'));
+	$this->db->where('mixing.plant', $plant);
+	$this->db->order_by('mixing.created_at', 'DESC');
+	$this->db->limit(1);
+
+	return $this->db->get()->row_array();
+} 
+
+public function count_today_same_product()
+{
+	$plant = $this->session->userdata('plant');
+
+	$this->db->select('nama_produk');
+	$this->db->where('plant', $plant);
+	apply_audit_filter('mixing_active', 'mixing');
+	$this->db->order_by('created_at', 'DESC');
+	$this->db->limit(1);
+
+	$last_updated_product = $this->db->get('mixing_active mixing')->row_array();
+
+	if (!$last_updated_product) {
+		return 0;
 	}
 
-	public function get_by_uuid($uuid)
-	{
-		$this->db->select('m.*, p.nama_produk as nama_produk_asli');
-		$this->db->from('mixing_active m');
-		$this->db->join('produk p', 'm.nama_produk = p.uuid', 'left');
-		$this->db->where('m.uuid', $uuid);
-		$data = $this->db->get()->row();
+	$this->db->where('date', date('Y-m-d'));
+	$this->db->where('nama_produk', $last_updated_product['nama_produk']);
+	$this->db->where('plant', $plant);
+	apply_audit_filter('mixing_active', 'mixing');
 
-		if ($data) {
-			$data->raw_mat = !empty($data->raw_mat) ? json_decode($data->raw_mat) : [];
-			$data->premix  = !empty($data->premix) ? json_decode($data->premix) : [];
-		}
+	return $this->db->count_all_results('mixing_active mixing');
+}
 
-		return $data;
-	}
+public function get_data_by_plant()
+{
+	$this->db->select('mixing.*, produk.nama_produk'); 
+	$this->db->from('mixing_active mixing');
+	$this->db->where('mixing.is_audit', 0);
+	$this->db->join('produk', 'produk.uuid = mixing.nama_produk', 'left'); 
 
-	public function get_latest_today() {
-		$plant = $this->session->userdata('plant');
-		$this->db->select('mixing.*, produk.nama_produk'); 
-		$this->db->from('mixing_active mixing');
-		$this->db->where('mixing.is_audit', 0);
-		$this->db->join('produk', 'produk.uuid = mixing.nama_produk'); 
-		$this->db->where('mixing.date', date('Y-m-d'));
+	$plant = $this->session->userdata('plant');
+	$type_user = $this->session->userdata('type_user');
+
+	if (!in_array($type_user, [0, 1])) {
 		$this->db->where('mixing.plant', $plant);
-		$this->db->order_by('mixing.created_at', 'DESC');
-		$this->db->limit(1);
-
-		return $this->db->get()->row_array();
-	} 
-
-	public function count_today_same_product()
-	{
-		$plant = $this->session->userdata('plant');
-
-		$this->db->select('nama_produk');
-		$this->db->where('plant', $plant);
-		$this->db->where('is_audit', 0);
-		$this->db->order_by('created_at', 'DESC');
-		$this->db->limit(1);
-
-		$last_updated_product = $this->db->get('mixing_active mixing')->row_array();
-
-		if (!$last_updated_product) {
-			return 0;
-		}
-
-		$this->db->where('date', date('Y-m-d'));
-		$this->db->where('nama_produk', $last_updated_product['nama_produk']);
-		$this->db->where('plant', $plant);
-		$this->db->where('is_audit', 0);
-
-		return $this->db->count_all_results('mixing_active mixing');
 	}
 
-	public function get_data_by_plant()
-	{
-		$this->db->select('mixing.*, produk.nama_produk'); 
-		$this->db->from('mixing_active mixing');
-		$this->db->where('mixing.is_audit', 0);
-		$this->db->join('produk', 'produk.uuid = mixing.nama_produk', 'left'); 
+	$this->db->order_by('mixing.created_at', 'DESC');
 
-		$plant = $this->session->userdata('plant');
-		$type_user = $this->session->userdata('type_user');
+	return $this->db->get()->result();
+}
 
-		if (!in_array($type_user, [0, 1])) {
-			$this->db->where('mixing.plant', $plant);
-		}
+public function get_last_kode_by_date($date)
+{
+	$this->db->select('kode_produksi');
+	$this->db->from('mixing_active mixing');
+	$this->db->where('mixing.is_audit', 0);
+	$this->db->where('date', $date);
+	$this->db->order_by('created_at', 'DESC');
+	$this->db->limit(1);
 
-		$this->db->order_by('mixing.created_at', 'DESC');
+	return $this->db->get()->row();
+}
 
-		return $this->db->get()->result();
-	}
-
-	public function get_last_kode_by_date($date)
-	{
-		$this->db->select('kode_produksi');
-		$this->db->from('mixing_active mixing');
-		$this->db->where('mixing.is_audit', 0);
-		$this->db->where('date', $date);
-		$this->db->order_by('created_at', 'DESC');
-		$this->db->limit(1);
-
-		return $this->db->get()->row();
-	}
-
-	public function delete_by_uuid($uuid)
-	{
-		$this->db->group_start()
-		->where('uuid', $uuid)
+public function delete_by_uuid($uuid)
+{
+	$this->db->group_start()
+	->where('uuid', $uuid)
         ->or_where('source_uuid', $uuid)   // sekalian salinan audit
         ->group_end()
         ->where('deleted_at IS NULL', null, false)
@@ -548,7 +897,7 @@ class Produksi_model extends CI_Model {
     	$this->db->distinct();
     	$this->db->select('p.uuid, p.nama_produk');
     	$this->db->from('mixing_active m');
-    	$this->db->where('m.is_audit', 0);
+    	apply_audit_filter('mixing_active', 'm');
     	$this->db->join('produk p', 'm.nama_produk = p.uuid', 'left');
     	$this->db->where('DATE(m.date)', $tanggal);
 
@@ -601,7 +950,7 @@ class Produksi_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('mixing.deleted_at IS NOT NULL', null, false);
     		$this->db->where('mixing.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -622,7 +971,7 @@ class Produksi_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('mixing');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM mixing_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = mixing.uuid)))", NULL, FALSE);
     	} else {
@@ -711,11 +1060,15 @@ class Produksi_model extends CI_Model {
     		$packing = '<span class="nilai-pill is-ok"><i class="fas fa-check-circle mr-1"></i>' . $tanggal_packing . ' / ' . $time . '</span>';
     	}
 
-    	$packing_button = '<a href="' . base_url('produksi/packing/' . $val->uuid) . '" '
-    	. 'class="btn btn-sm ' . ($sudah_packing ? 'btn-outline-success' : 'btn-success') . '" '
-    	. 'title="' . ($sudah_packing ? 'Ubah data packing' : 'Isi data packing') . '">'
-    	. '<i class="fas fa-box"></i> ' . ($sudah_packing ? 'Update' : 'Packing')
-    	. '</a>';
+    	$audit = is_mode_audit();
+    	$packing_button = '';
+    	if (!$audit) {
+    		$packing_button = '<a href="' . base_url('produksi/packing/' . $val->uuid) . '" '
+    		. 'class="btn btn-sm ' . ($sudah_packing ? 'btn-outline-success' : 'btn-success') . '" '
+    		. 'title="' . ($sudah_packing ? 'Ubah data packing' : 'Isi data packing') . '">'
+    		. '<i class="fas fa-box"></i> ' . ($sudah_packing ? 'Update' : 'Packing')
+    		. '</a>';
+    	}
 
     	$uuid    = $val->uuid;
     	$spv_st  = (string) $val->status_spv;
@@ -750,7 +1103,7 @@ class Produksi_model extends CI_Model {
 
 		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('produksi/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 
@@ -934,6 +1287,7 @@ class Produksi_model extends CI_Model {
     		'hasil_mixing'         => $this->input->post('hasil_mixing'),
     		'waktu_mulai_mixing'   => $this->input->post('waktu_mulai_mixing'),
     		'waktu_selesai_mixing' => $this->input->post('waktu_selesai_mixing'),
+    		'kadar_garam'          => $this->input->post('kadar_garam'),
     		'sens_rasa'            => $this->input->post('sens_rasa'),
     		'sens_aroma'           => $this->input->post('sens_aroma'),
     		'sens_tekstur'         => $this->input->post('sens_tekstur'),
@@ -952,7 +1306,6 @@ class Produksi_model extends CI_Model {
     		'kondisi_seal_karton'  => $this->input->post('kondisi_seal_karton'),
     		'labelisasi_karton'    => $file_name ?: $audit->labelisasi_karton
     	];
-
     // Simpan Premix
     	$premix = [];
     	$premix_nama  = $this->input->post('premix_nama') ?? [];

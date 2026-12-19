@@ -1,7 +1,7 @@
 <?php
-$lokasi_data = json_decode($suhu->lokasi, true) ?: [];
-$is_audit = (int) $suhu->is_audit === 1;
+$is_audit = (int) $suhu->is_audit === 1 && !is_mode_audit();
 
+$lokasi_data = json_decode($suhu->lokasi, true) ?: [];
 $suhu_val = '';
 $rh_produksi_val = '';
 $suhu_packing_val = '';

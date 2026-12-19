@@ -30,22 +30,27 @@
                             <i class="fas fa-plus text-white-50"></i> Tambah
                         </a>
                     <?php endif; ?>
-                    <?php if (can_access('can access audit mode')): ?>
-                        <a href="<?= base_url('ketidaksesuaian/audit') ?>" class="btn btn-audit" title="Audit Mode">
-                            <i class="fas fa-user-shield btn-audit__icon"></i> Audit
-                        </a>
-                    <?php endif; ?>
-                </div>
+                    <?php if (can_access('can access import')): ?>
+                        <button type="button" class="btn btn-success shadow-sm" data-toggle="modal" data-target="#modalImport">
+                          <i class="fas fa-file-import"></i> Import Excel
+                      </button>
+                  <?php endif; ?>    
+                  <?php if (can_access('can access audit mode')): ?>
+                    <a href="<?= base_url('ketidaksesuaian/audit') ?>" class="btn btn-audit" title="Audit Mode">
+                        <i class="fas fa-user-shield btn-audit__icon"></i> Audit
+                    </a>
+                <?php endif; ?>
             </div>
-            <hr>
-            <div id="bulkAlert" class="alert alert-success d-none"></div>
-            <div class="table-responsive">
-                <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
-                    <thead>
-                        <tr>
-                            <th class="text-center">No</th>
-                            <th class="text-center">Tanggal / Pukul / Shift</th>
-                            <th class="text-center">Nama Produk</th>
+        </div>
+        <hr>
+        <div id="bulkAlert" class="alert alert-success d-none"></div>
+        <div class="table-responsive">
+            <table class="table table-bordered" id="dataTable" width="100%" cellspacing="0">
+                <thead>
+                    <tr>
+                        <th class="text-center">No</th>
+                        <th class="text-center">Tanggal / Pukul / Shift</th>
+                        <th class="text-center">Nama Produk</th>
                             <!-- <th class="text-center">Ketidaksesuaian</th>
                             <th class="text-center">Penyebab / Kategori Bahaya</th> -->
                             <th class="text-center">Dibuat Oleh</th>
@@ -154,6 +159,90 @@
         </div>
     </div>
 </div>
+
+<div class="modal fade" id="modalImport" tabindex="-1" role="dialog" aria-labelledby="modalImportTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered" role="document">
+    <form class="modal-content border-0 shadow-lg" id="formImport" action="<?= base_url('ketidaksesuaian/import-excel') ?>" method="post" enctype="multipart/form-data">
+      <?php if (config_item('csrf_protection')): ?>
+        <input type="hidden" name="<?= $this->security->get_csrf_token_name() ?>" value="<?= $this->security->get_csrf_hash() ?>">
+    <?php endif; ?>
+
+    <div class="modal-header bg-success text-white">
+        <h5 class="modal-title" id="modalImportTitle"><i class="fas fa-file-import mr-2"></i>Import Data Ketidaksesuaian Produk</h5>
+        <button type="button" class="close text-white" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+    </div>
+
+    <div class="modal-body p-4">
+        <div class="d-flex align-items-center justify-content-between border rounded p-3 mb-3 bg-light">
+          <div class="mr-2">
+            <div class="font-weight-bold text-gray-800">1. Siapkan template</div>
+            <small class="text-muted">Isi data di sheet <b>Data Import</b>, lalu simpan.</small>
+        </div>
+        <a href="<?= base_url('ketidaksesuaian/download-template') ?>" class="btn btn-outline-success btn-sm text-nowrap">
+            <i class="fas fa-download mr-1"></i> Template
+        </a>
+    </div>
+
+    <div class="font-weight-bold text-gray-800 mb-2">2. Upload file</div>
+    <div class="import-drop" id="importDrop">
+      <input type="file" name="file" id="importFile" accept=".xlsx,.xls" required>
+      <i class="fas fa-cloud-upload-alt fa-2x text-success mb-2" id="importIcon"></i>
+      <div class="font-weight-bold text-gray-800 text-break" id="importName">Klik atau tarik file ke sini</div>
+      <small class="text-muted" id="importInfo">Format .xlsx / .xls, maksimal 10MB</small>
+  </div>
+</div>
+
+<div class="modal-footer">
+    <button type="button" class="btn btn-light border" data-dismiss="modal">Batal</button>
+    <button type="submit" class="btn btn-success px-4" id="importSubmit" disabled>
+      <i class="fas fa-upload mr-1"></i> Import
+  </button>
+</div>
+</form>
+</div>
+</div>
+
+<script>
+  $(function () {
+    var $drop = $('#importDrop'), $btn = $('#importSubmit');
+
+    function resetImport() {
+      $('#formImport')[0].reset();
+      $drop.removeClass('has-file is-active');
+      $('#importIcon').attr('class', 'fas fa-cloud-upload-alt fa-2x text-success mb-2');
+      $('#importName').text('Klik atau tarik file ke sini');
+      $('#importInfo').attr('class', 'text-muted').text('Format .xlsx / .xls, maksimal 10MB');
+      $btn.prop('disabled', true).html('<i class="fas fa-upload mr-1"></i> Import');
+  }
+
+  $('#importFile').on('change', function () {
+      var f = this.files[0];
+      if (!f) return resetImport();
+
+      var error = !/\.xlsx?$/i.test(f.name) ? 'File harus .xlsx atau .xls'
+      : f.size > 10 * 1024 * 1024 ? 'Ukuran file lebih dari 10MB' : '';
+      if (error) {
+        resetImport();
+        $('#importInfo').attr('class', 'text-danger').text(error);
+        return;
+    }
+
+    $drop.addClass('has-file').removeClass('is-active');
+    $('#importIcon').attr('class', 'fas fa-file-excel fa-2x text-success mb-2');
+    $('#importName').text(f.name);
+    $('#importInfo').attr('class', 'text-muted').text((f.size / 1024).toFixed(1) + ' KB · klik untuk ganti file');
+    $btn.prop('disabled', false);
+}).on('dragenter', function () { $drop.addClass('is-active'); })
+  .on('dragleave drop', function () { $drop.removeClass('is-active'); });
+
+        // cegah klik dobel (data bisa masuk dua kali)
+  $('#formImport').on('submit', function () {
+      $btn.prop('disabled', true).html('<i class="fas fa-spinner fa-spin mr-1"></i> Memproses...');
+  });
+
+  $('#modalImport').on('hidden.bs.modal', resetImport);
+});
+</script>
 <script>
     $(document).ready(function () {
         var table = $('#dataTable').DataTable({
@@ -205,14 +294,6 @@
         }
         table.on('draw', loadSummary);
 
-        $('.dataTables_filter').prepend(
-            '<label class="mb-0 mr-2">Date</label>' +
-            '<input type="date" id="filterTanggal" class="form-control mr-2" style="width:180px; display:inline-block;">'
-        );
-
-        $('#filterTanggal').on('change', function () {
-            table.ajax.reload(null, false);
-        });
         $('.dt-toolbar').html(`
         <div class="multi-approval-toolbar">
         <?php if (can_access('can access approve button') || can_access('can access verify button')): ?>

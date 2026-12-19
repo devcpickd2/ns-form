@@ -34,7 +34,7 @@ class Metal extends CI_Controller {
 		$data = ['active_nav' => 'metal'];
 
 		$this->load->view('partials/head', $data);
-		$this->load->view('form/metal/metal', $data);
+		$this->load->view('form/metal/metal', $data); 
 		$this->load->view('partials/footer');
 	}
 
@@ -58,15 +58,14 @@ class Metal extends CI_Controller {
 		$data_produk = [];
 
 // Dari pengemasan (2 kolom, distinct)
-		$pengemasan = $this->db->select('produk.nama_produk AS nama_produk, pengemasan.kode_produksi')
+		$pengemasan = $this->db->select('COALESCE(produk.nama_produk, pengemasan.nama_produk) AS nama_produk, pengemasan.kode_produksi', false)
 		->distinct()
 		->from('pengemasan_active pengemasan')
-		->join('produk', 'produk.uuid = pengemasan.nama_produk')
+		->join('produk', 'produk.uuid = pengemasan.nama_produk', 'left')
 		->where('pengemasan.is_audit', 0)
 		->where('pengemasan.kode_produksi IS NOT NULL', null, false)
 		->get()
 		->result();
-
 		foreach ($pengemasan as $p) {
 			if (!empty($p->nama_produk) && !empty($p->kode_produksi)) {
 				$data_produk[$p->nama_produk][] = $p->kode_produksi;
@@ -138,8 +137,9 @@ class Metal extends CI_Controller {
 		if ($this->form_validation->run() == TRUE) {
 			if ((int) $metal->is_audit === 1) {
 				$update = $this->metal_model->update_audit($uuid);
-				$success_msg = 'Data Audit Pemeriksaan Metal Detector berhasil di Update';
-				$error_msg = 'Data Audit Pemeriksaan Metal Detector gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Pemeriksaan Metal Detector berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Pemeriksaan Metal Detector gagal di Update';
 			} else {
 				$update = $this->metal_model->update($uuid);
 				$success_msg = 'Data Pemeriksaan Metal Detector berhasil di Update';
@@ -152,7 +152,7 @@ class Metal extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ((int) $metal->is_audit === 1) {
+			if ((int) $metal->is_audit === 1 && !is_mode_audit()) {
 				redirect('metal/audit');
 			}
 
@@ -299,6 +299,11 @@ class Metal extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->metal_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->metal_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -308,6 +313,11 @@ class Metal extends CI_Controller {
 	{
 		if (!can_access('can access approve button')) {
 			return $this->_json(false, 'Tidak punya akses');
+		}
+
+		$uuid = uuid_audit($this->metal_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
 		}
 
 		return $this->metal_model->approve_produksi($uuid)
@@ -360,6 +370,45 @@ class Metal extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->metal_model->import_config(), 'Template_Metal_Detector.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('metal');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->metal_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena tanggal, shift, jam, produk, dan kode produksi sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('metal');
+	}
+
 	public function summary()
 	{
 		$s = $this->metal_model->get_summary($this->input->get('tanggal'));
@@ -395,7 +444,7 @@ class Metal extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'metal/audit' : 'metal');
+			redirect($audit && !is_mode_audit() ? 'metal/audit' : 'metal');
 		}
 
 		$data['metal'] = $metal_data_verif;

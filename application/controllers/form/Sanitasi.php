@@ -15,7 +15,7 @@ class Sanitasi extends CI_Controller {
 		$this->load->model('auth_model'); 
 		$this->load->model('sanitasi_model');
 		$this->load->model('data_form_model');
-		$this->load->model('pegawai_model');
+		$this->load->model('pegawai_model'); 
 		$this->load->model('Master_audit_model');
 		$this->load->library('datatable_ssr');
 		$this->load->library('upload');
@@ -204,9 +204,10 @@ class Sanitasi extends CI_Controller {
 			}
 
 			if ($is_audit) {
-				$update = $this->sanitasi_model->update_audit($uuid, $file_name);
-				$success_msg = 'Data Audit Pemeriksaan Sanitasi berhasil diupdate';
-				$error_msg = 'Data Audit Pemeriksaan Sanitasi gagal diupdate';
+				$update = $this->sanitasi_model->update_audit($uuid);
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Pemeriksaan Sanitasi berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Pemeriksaan Sanitasi gagal di Update';
 			} else {
 				$update = $this->sanitasi_model->update($uuid, $file_name);
 				$success_msg = 'Data Pemeriksaan Sanitasi berhasil diupdate';
@@ -228,10 +229,9 @@ class Sanitasi extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ($is_audit || $mode_audit) {
+			if ((int) $sanitasi->is_audit === 1 && !is_mode_audit()) {
 				redirect('sanitasi/audit');
 			}
-
 			redirect('sanitasi');
 		}
 
@@ -377,6 +377,11 @@ class Sanitasi extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->sanitasi_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->sanitasi_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -386,6 +391,11 @@ class Sanitasi extends CI_Controller {
 	{
 		if (!can_access('can access approve button')) {
 			return $this->_json(false, 'Tidak punya akses');
+		}
+
+		$uuid = uuid_audit($this->sanitasi_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
 		}
 
 		return $this->sanitasi_model->approve_produksi($uuid)
@@ -438,6 +448,45 @@ class Sanitasi extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->sanitasi_model->import_config(), 'Template_Sanitasi.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('sanitasi');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->sanitasi_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena tanggal dan jam sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('sanitasi');
+	}
+
 	public function summary()
 	{
 		$s = $this->sanitasi_model->get_summary($this->input->get('tanggal'));
@@ -473,7 +522,7 @@ class Sanitasi extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'sanitasi/audit' : 'sanitasi');
+			redirect($audit && !is_mode_audit() ? 'sanitasi/audit' : 'sanitasi');
 		}
 
 		$data['sanitasi'] = $sanitasi_data_verif;

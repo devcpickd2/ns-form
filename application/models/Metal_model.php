@@ -11,7 +11,7 @@ class Metal_model extends CI_Model {
 				'field' => 'date_metal',
 				'label' => 'Date',
 				'rules' => 'required'
-			],
+			], 
 			[
 				'field' => 'shift',
 				'label' => 'Shift',
@@ -219,6 +219,11 @@ class Metal_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
+
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -233,6 +238,11 @@ class Metal_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
+
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('metal', [
@@ -273,10 +283,153 @@ class Metal_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+	// nama produk dari master produk + Lada Putih Giling (sama seperti form)
+		$nama_produk = [];
+		foreach ($this->db->select('nama_produk')->distinct()->order_by('nama_produk')->get('produk')->result() as $p) {
+			if (trim((string) $p->nama_produk) !== '') $nama_produk[] = $p->nama_produk;
+		}
+		if (!in_array('Lada Putih Giling', $nama_produk, true)) $nama_produk[] = 'Lada Putih Giling';
+
+	// hasil deteksi: field => judul kolom Excel
+		$cek = [
+			'fe_d'    => 'Fe Depan',      'fe_t'    => 'Fe Tengah',      'fe_b'    => 'Fe Belakang',
+			'nonfe_d' => 'Non Fe Depan',  'nonfe_t' => 'Non Fe Tengah',  'nonfe_b' => 'Non Fe Belakang',
+			'sus_d'   => 'SUS 316 Depan', 'sus_t'   => 'SUS 316 Tengah', 'sus_b'   => 'SUS 316 Belakang',
+		];
+
+		$mapping = [
+			'Tanggal'         => 'date_metal',
+			'Shift'           => 'shift',
+			'Pukul'           => 'time',
+			'No. Program'     => 'no_program',
+			'Nama Produk'     => 'nama_produk',
+			'Kode Produksi'   => 'kode_produksi',
+			'Standar Fe (mm)' => 'std_fe',
+		];
+		$master = [
+			'shift'       => ['1', '2', '3'],
+			'std_fe'      => ['1.5', '2.0'],
+			'nama_produk' => $nama_produk,
+		];
+		foreach ($cek as $f => $judul) {
+			$mapping[$judul] = $f;
+			$master[$f]      = ['Terdeteksi'];
+		}
+		$mapping['Keterangan'] = 'keterangan';
+		$mapping['Catatan']    = 'catatan_metal';
+
+		$kosong_ok = array_fill(0, 9, 'Terdeteksi');
+
+		return [
+			'table'   => 'metal',
+			'mapping' => $mapping,
+			'master'  => $master,
+
+			'rules' => [
+				'date_metal'    => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'         => 'required|in_list[1,2,3]',
+				'time'          => 'required|regex_match[/^\d{2}:\d{2}$/]',
+				'no_program'    => 'required',
+				'nama_produk'   => 'required',
+				'kode_produksi' => 'required',
+				'std_fe'        => 'required|in_list[1.5,2.0]',
+			],
+
+			'date' => ['date_metal'],
+			'time' => ['time'],
+
+		// Tanggal, Shift, dan Standar Fe cukup diisi di baris pertama
+			'fill_down' => ['date_metal', 'shift', 'std_fe'],
+
+		// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('metal')
+				->where('plant', $r['plant'])
+				->where('DATE(date_metal)', $r['date_metal'])
+				->where('shift', $r['shift'])
+				->where("TIME_FORMAT(`time`, '%H:%i') =", $r['time'])
+				->where('nama_produk', $r['nama_produk'])
+				->where('kode_produksi', $r['kode_produksi'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				array_merge(['11-12-2026', 1, '08:00', 1, 'Lada Putih Bubuk 100 g', 'LPB-1112-01', '1.5'], $kosong_ok, ['', '']),
+				array_merge(['', '', '10:00', 1, 'Lada Putih Bubuk 100 g', 'LPB-1112-01', ''],
+					['Terdeteksi', 'Terdeteksi', 'Terdeteksi', 'Terdeteksi', 'Terdeteksi', 'Terdeteksi', 'Terdeteksi', 'Terdeteksi', ''],
+					['SUS belakang tidak terdeteksi', '']),
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Isi data di sheet "Data Import" mulai baris ke-2. Sheet ini hanya contoh dan tidak ikut diimport.',
+				'2. Kolom bertanda * wajib diisi.',
+				'3. Tanggal, Shift, dan Standar Fe cukup diisi di baris pertama. Baris di bawahnya yang kosong otomatis ikut baris di atasnya.',
+				'4. Tanggal: hari-bulan-tahun, contoh 11-12-2026. Pukul: jam:menit 24 jam, contoh 08:00.',
+				'5. Shift, Standar Fe, dan Nama Produk: pilih dari dropdown. Standar Non Fe (2.0) dan SUS 316 (2.5) tetap, tidak perlu diisi.',
+				'6. Kode Produksi: ketik sendiri, sama seperti di form.',
+				'7. Hasil deteksi (Fe, Non Fe, SUS 316 di posisi Depan/Tengah/Belakang): pilih Terdeteksi. Kosongkan kalau tidak terdeteksi.',
+				'8. Satu baris = satu pemeriksaan. Keterangan dan Catatan boleh dikosongkan.',
+				'9. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+		// sama seperti insert()
+			'transform' => function ($r) use ($username, $plant, $cek) {
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+				foreach (['kode_produksi', 'no_program'] as $f) {
+					if (isset($r[$f])) $r[$f] = (string) $r[$f];
+				}
+
+			// standar: 1.5 / 2.0 dari Excel (angka) -> teks seperti di form
+				if (isset($r['std_fe']) && is_numeric($r['std_fe'])) {
+					$r['std_fe'] = number_format((float) $r['std_fe'], 1, '.', '');
+				}
+				if (!isset($r['std_fe'])) $r['std_fe'] = '1.5';
+				$r['std_nonfe']  = '2.0';
+				$r['std_sus316'] = '2.5';
+
+			// hasil deteksi: "terdeteksi" atau NULL (sama seperti checkbox di form)
+				foreach (array_keys($cek) as $f) {
+					$v = strtolower(trim((string) ($r[$f] ?? '')));
+					if ($v === '') {
+						$r[$f] = null;
+					} elseif (in_array($v, ['terdeteksi', 'ya', 'y', 'v', '1', '✓', '✔'], true)) {
+						$r[$f] = 'terdeteksi';
+					} else {
+						$r['_error'] = "Hasil deteksi \"{$r[$f]}\" tidak valid (isi Terdeteksi atau kosongkan)";
+						$r[$f] = null;
+					}
+				}
+
+				foreach (['keterangan', 'catatan_metal'] as $f) {
+					if (!isset($r[$f])) $r[$f] = '';
+				}
+
+				$r['uuid']                  = Uuid::uuid4()->toString();
+				$r['username_1']            = $username;
+				$r['plant']                 = $plant;
+				$r['status_produksi_false'] = '0';
+				$r['status_spv_false']      = '0';
+				$r['status_produksi']       = '0';
+				$r['nama_produksi_metal']   = null;
+				$r['status_spv']            = '0';
+				return $r;
+			},
+		];
+	}
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('metal_active', 'metal');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date_metal)', $tanggal);
@@ -422,7 +575,7 @@ class Metal_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('metal.deleted_at IS NOT NULL', null, false);
     		$this->db->where('metal.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -443,7 +596,7 @@ class Metal_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('metal');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM metal_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = metal.uuid)))", NULL, FALSE);
     	} else {
@@ -586,9 +739,10 @@ class Metal_model extends CI_Model {
 
     	$status = $prod . '<br>' . $spv;
 
+    	$audit = is_mode_audit();
 		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('metal/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

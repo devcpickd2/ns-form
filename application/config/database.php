@@ -94,3 +94,23 @@ $db['default'] = array(
 	'failover' => array(),
 	'save_queries' => TRUE
 );
+$db['ebc'] = array(
+	'dsn'      => '',
+	'hostname' => '10.71.3.27',
+	'username' => 'user_ns',
+	'password' => '2026Nsbdg3#',
+	'database' => 'e-bc',
+	'dbdriver' => 'mysqli',
+	'dbprefix' => '',
+	'pconnect' => FALSE,
+	'db_debug' => FALSE, // supaya form tidak error kalau server mati
+	'cache_on' => FALSE,
+	'char_set' => 'utf8',
+	'dbcollat' => 'utf8_general_ci',
+	'swap_pre' => '',
+	'encrypt'  => FALSE,
+	'compress' => FALSE,
+	'stricton' => FALSE,
+	'failover' => array(),
+	'save_queries' => FALSE
+);

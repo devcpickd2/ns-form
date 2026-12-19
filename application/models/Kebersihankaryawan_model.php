@@ -165,6 +165,10 @@ class Kebersihankaryawan_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -179,6 +183,10 @@ class Kebersihankaryawan_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('kebersihan_karyawan', [
@@ -219,10 +227,123 @@ class Kebersihankaryawan_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+	// nilai sama seperti di form
+		$status = ['ok', 'tidak oke', 'tidak dipakai'];
+		$kolom  = ['seragam', 'apron', 'tangan_kuku', 'kosmetik', 'perhiasan', 'masker', 'topi_hairnet', 'sepatu'];
+		$in     = 'in_list[' . implode(',', $status) . ']';
+
+		return [
+			'table' => 'kebersihan_karyawan',
+
+			'mapping' => [
+				'Tanggal'          => 'date',
+				'Shift'            => 'shift',
+				'Nama'             => 'nama',
+				'Bagian'           => 'bagian',
+				'Seragam'          => 'seragam',
+				'Apron'            => 'apron',
+				'Tangan dan Kuku'  => 'tangan_kuku',
+				'Kosmetik'         => 'kosmetik',
+				'Perhiasan'        => 'perhiasan',
+				'Masker'           => 'masker',
+				'Topi/Hairnet'     => 'topi_hairnet',
+				'Sepatu Kerja'     => 'sepatu',
+				'Tindakan Koreksi' => 'tindakan',
+				'Catatan'          => 'catatan',
+			],
+
+			'rules' => [
+				'date'         => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'        => 'required|in_list[1,2,3]',
+				'nama'         => 'required',
+				'bagian'       => 'required',
+				'seragam'      => $in,
+				'apron'        => $in,
+				'tangan_kuku'  => $in,
+				'kosmetik'     => $in,
+				'perhiasan'    => $in,
+				'masker'       => $in,
+				'topi_hairnet' => $in,
+				'sepatu'       => $in,
+			],
+
+			'master' => [
+				'shift'        => ['1', '2', '3'],
+				'seragam'      => $status,
+				'apron'        => $status,
+				'tangan_kuku'  => $status,
+				'kosmetik'     => $status,
+				'perhiasan'    => $status,
+				'masker'       => $status,
+				'topi_hairnet' => $status,
+				'sepatu'       => $status,
+			],
+
+			'date' => ['date'],
+
+		// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('kebersihan_karyawan')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where('shift', $r['shift'])
+				->where('nama', $r['nama'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', 1, 'Budi Santoso', 'Produksi', 'ok', 'ok', 'ok', 'ok', 'tidak dipakai', 'ok', 'ok', 'ok', '', ''],
+				['11-12-2026', 1, 'Siti Aminah', 'Packing', 'ok', 'tidak oke', 'ok', 'ok', 'ok', 'ok', 'ok', 'ok', 'Apron diganti', ''],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Isi data di sheet "Data Import" mulai baris ke-2. Sheet ini hanya contoh dan tidak ikut diimport.',
+				'2. Kolom bertanda * wajib diisi.',
+				'3. Tanggal: hari-bulan-tahun, contoh 11-12-2026.',
+				'4. Shift: pilih dari dropdown (1, 2, atau 3).',
+				'5. Seragam sampai Sepatu Kerja: pilih dari dropdown (ok / tidak oke / tidak dipakai). Boleh dikosongkan.',
+				'6. Satu baris = satu karyawan.',
+				'7. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+		// sama seperti insert()
+			'transform' => function ($r) use ($username, $plant, $kolom) {
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+
+			// "OK" / "Tidak Oke" dari Excel disamakan dengan nilai di form
+				foreach ($kolom as $f) {
+					if (isset($r[$f])) $r[$f] = strtolower(trim((string) $r[$f]));
+				}
+
+				foreach (['tindakan', 'catatan'] as $f) {
+					if (!isset($r[$f])) $r[$f] = '';
+				}
+
+				$r['uuid']            = Uuid::uuid4()->toString();
+				$r['username']        = $username;
+				$r['plant']           = $plant;
+				$r['status_produksi'] = '0';
+				$r['nama_produksi']   = null;
+				$r['status_spv']      = '0';
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('kebersihan_karyawan_active', 'kebersihan_karyawan');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date)', $tanggal);
@@ -382,7 +503,7 @@ class Kebersihankaryawan_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('kebersihan_karyawan.deleted_at IS NOT NULL', null, false);
     		$this->db->where('kebersihan_karyawan.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -403,7 +524,7 @@ class Kebersihankaryawan_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('kebersihan_karyawan');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM kebersihan_karyawan_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = kebersihan_karyawan.uuid)))", NULL, FALSE);
     	} else {
@@ -535,8 +656,10 @@ class Kebersihankaryawan_model extends CI_Model {
     	$status = $prod . '<br>' . $spv;
 
 		// Kolom Action
+    	$audit = is_mode_audit();
+		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('kebersihankaryawan/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

@@ -1,5 +1,6 @@
 <?php
-$is_audit = (int) $kebersihankaryawan->is_audit === 1;
+// MODE AUDIT: tampilan dibuat seperti edit biasa
+$is_audit = (int) $kebersihankaryawan->is_audit === 1 && !is_mode_audit();
 $audit_rules = $audit_rules ?? [];
 $parameter_aktif = [];
 

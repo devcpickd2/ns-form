@@ -1,5 +1,11 @@
 <!DOCTYPE html>
 <html lang="en" class="ns-theme <?= (isset($active_nav) && $active_nav == 'home') ? 'ns-dark' : 'ns-light'; ?>">
+<!-- MODE AUDIT: sembunyikan aksi massal -->
+<?php if (is_mode_audit()): ?>
+    <style>
+        #btnBulkApprove, #btnBulkVerify, .multi-approval-title { display: none !important; }
+    </style>
+<?php endif; ?>
 <head>
     <meta charset="utf-8">
     <meta http-equiv="X-UA-Compatible" content="IE=edge">
@@ -22,8 +28,10 @@
     <!-- Tempus Dominus Styles -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tempusdominus-bootstrap-4/5.39.0/css/tempusdominus-bootstrap-4.min.css" integrity="sha512-3JRrEUwaCkFUBLK1N8HehwQgu8e23jTH4np5NHOmQOobuC4ROQxFwFgBLTnhcnQRMs84muMh0PnnwXlPq5MGjg==" crossorigin="anonymous" referrerpolicy="no-referrer" />
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/lightbox2/2.11.4/css/lightbox.min.css" integrity="sha512-ZKX+BvQihRJPA8CROKBhDNvoc2aDMOdAlcm7TUQY+35XYtrd3yh95QOOhsPDQY9QnKE0Wqag9y38OIgEvb88cA==" crossorigin="anonymous" referrerpolicy="no-referrer" />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/style.css'); ?>?v=<?= filemtime(FCPATH . 'assets/css/style.css'); ?>">
     <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/traceability.css'); ?>">
+    <!-- <link rel="stylesheet" type="text/css" href="<?= base_url('assets/css/bubble-theme.css'); ?>?v=<?= filemtime(FCPATH . 'assets/css/bubble-theme.css'); ?>"> -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.css">
     <script src="https://cdn.jsdelivr.net/npm/flatpickr@4.6.13/dist/flatpickr.min.js"></script>
     <script src="<?= base_url('assets/vendor/jquery/jquery.min.js')?>"></script>
@@ -32,7 +40,7 @@
 <body id="page-top">
     <div id="wrapper">
         <ul class="navbar-nav sidebar sidebar-dark accordion" id="accordionSidebar">
-         <a class="sidebar-brand brand-modern" href="<?= base_url('home'); ?>">
+           <a class="sidebar-brand brand-modern" href="<?= base_url('home'); ?>">
             <span class="brand-icon"><i class="fas fa-mortar-pestle"></i></span>
             <span class="brand-text">
                 <span class="brand-row">

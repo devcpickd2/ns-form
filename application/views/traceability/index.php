@@ -11,97 +11,97 @@
 	<div class="page-head">
 		<div class="page-head-icon"><i class="fas fa-route"></i></div>
 		<div class="page-head-text">
-			<h1 class="page-title">Traceability<?= $is_audit ? ' (Data Audit)' : '' ?></h1>
+			<h1 class="page-title">Traceability<?= ($is_audit && !is_mode_audit()) ? ' (Data Audit)' : '' ?></h1>
 			<p class="page-subtitle">Pencarian data verifikasi proses produksi</p>
 		</div>
 
-		<?php if (can_access('can access audit page')): ?>
-			<div class="btn-group" role="group">
-				<a href="<?= site_url('traceability' . $suffix) ?>" class="btn <?= $is_audit ? 'btn-outline-primary' : 'btn-primary' ?>">Data Aktual</a>
-				<a href="<?= site_url('traceability_audit' . $suffix) ?>" class="btn <?= $is_audit ? 'btn-primary' : 'btn-outline-primary' ?>">Data Audit</a>
-			</div>
-		<?php endif; ?>
-	</div>
-
-	<!-- ================= FORM PENCARIAN ================= -->
-	<div class="search-card">
-		<form action="<?= site_url($base . '/search') ?>" method="GET">
-			<div class="search-grid">
-				<div class="form-group">
-					<label class="form-label" for="nama_produk">Nama Produk</label>
-					<div class="input-icon">
-						<i class="fas fa-box"></i>
-						<input type="text" id="nama_produk" name="nama_produk" class="form-control"
-						value="<?= html_escape($nama_produk ?? '') ?>"
-						placeholder="Masukkan nama produk...">
-					</div>
-				</div>
-
-				<div class="form-group">
-					<label class="form-label" for="kode_produksi">Kode Produksi</label>
-					<div class="input-icon">
-						<i class="fas fa-barcode"></i>
-						<input type="text" id="kode_produksi" name="kode_produksi" class="form-control"
-						value="<?= html_escape($kode_produksi ?? '') ?>"
-						placeholder="Masukkan kode produksi...">
-					</div>
-				</div>
-
-				<div class="form-group">
-					<label class="form-label" for="tanggal">Tanggal</label>
-					<div class="input-icon">
-						<i class="fas fa-calendar"></i>
-						<input type="date" id="tanggal" name="tanggal" class="form-control"
-						value="<?= html_escape($tanggal ?? '') ?>">
-					</div>
-				</div>
-
-				<div class="form-group-actions">
-					<div class="tr-actions">
-						<button type="submit" class="btn btn-primary"> 
-							<i class="fas fa-search"></i> Cari
-						</button>
-						<a href="<?= site_url($base) ?>" class="btn btn-secondary">Reset</a>
-					</div>
-				</div>
-
-			</div>
-		</form>
-
-		<?php if (!$search_mode): ?>
-			<div class="traceability-note">
-				<div class="traceability-note-icon"><i class="fas fa-search"></i></div>
-				<strong>Catatan Traceability</strong>
-				<div>
-					Cari berdasarkan <b>kode produksi</b>, atau gabungkan
-					<b>nama produk</b> dan <b>kode produksi</b>, untuk melihat seluruh data yang terhubung.
-				</div>
-				<small>Contoh: FP FDT1 Breader PF 23 101 BB0</small>
-			</div>
-		<?php endif; ?>
-	</div>
-
-	<!-- ================= PESAN ERROR ================= -->
-	<?php if (!empty($error_message)): ?>
-		<div class="alert-error" role="alert">
-			<i class="fas fa-exclamation-circle"></i>
-			<?= html_escape($error_message) ?>
+		<?php if (!is_mode_audit() && can_access('can access audit page')): ?>
+		<div class="btn-group" role="group">
+			<a href="<?= site_url('traceability' . $suffix) ?>" class="btn <?= $is_audit ? 'btn-outline-primary' : 'btn-primary' ?>">Data Aktual</a>
+			<a href="<?= site_url('traceability_audit' . $suffix) ?>" class="btn <?= $is_audit ? 'btn-primary' : 'btn-outline-primary' ?>">Data Audit</a>
 		</div>
 	<?php endif; ?>
+</div>
 
-	<!-- ================= HASIL ================= -->
-	<?php if ($search_mode): ?>
-		<div id="traceability-loading">
-			<i class="fas fa-spinner fa-spin"></i> Memuat data...
+<!-- ================= FORM PENCARIAN ================= -->
+<div class="search-card">
+	<form action="<?= site_url($base . '/search') ?>" method="GET">
+		<div class="search-grid">
+			<div class="form-group">
+				<label class="form-label" for="nama_produk">Nama Produk</label>
+				<div class="input-icon">
+					<i class="fas fa-box"></i>
+					<input type="text" id="nama_produk" name="nama_produk" class="form-control"
+					value="<?= html_escape($nama_produk ?? '') ?>"
+					placeholder="Masukkan nama produk...">
+				</div>
+			</div>
+
+			<div class="form-group">
+				<label class="form-label" for="kode_produksi">Kode Produksi</label>
+				<div class="input-icon">
+					<i class="fas fa-barcode"></i>
+					<input type="text" id="kode_produksi" name="kode_produksi" class="form-control"
+					value="<?= html_escape($kode_produksi ?? '') ?>"
+					placeholder="Masukkan kode produksi...">
+				</div>
+			</div>
+
+			<div class="form-group">
+				<label class="form-label" for="tanggal">Tanggal</label>
+				<div class="input-icon">
+					<i class="fas fa-calendar"></i>
+					<input type="date" id="tanggal" name="tanggal" class="form-control"
+					value="<?= html_escape($tanggal ?? '') ?>">
+				</div>
+			</div>
+
+			<div class="form-group-actions">
+				<div class="tr-actions">
+					<button type="submit" class="btn btn-primary"> 
+						<i class="fas fa-search"></i> Cari
+					</button>
+					<a href="<?= site_url($base) ?>" class="btn btn-secondary">Reset</a>
+				</div>
+			</div>
+
 		</div>
+	</form>
 
-		<table id="traceabilityTable" class="table">
-			<thead style="display:none;">
-				<tr><th>Traceability</th></tr>
-			</thead>
-			<tbody></tbody>
-		</table>
+	<?php if (!$search_mode): ?>
+		<div class="traceability-note">
+			<div class="traceability-note-icon"><i class="fas fa-search"></i></div>
+			<strong>Catatan Traceability</strong>
+			<div>
+				Cari berdasarkan <b>kode produksi</b>, atau gabungkan
+				<b>nama produk</b> dan <b>kode produksi</b>, untuk melihat seluruh data yang terhubung.
+			</div>
+			<small>Contoh: FP FDT1 Breader PF 23 101 BB0</small>
+		</div>
 	<?php endif; ?>
+</div>
+
+<!-- ================= PESAN ERROR ================= -->
+<?php if (!empty($error_message)): ?>
+	<div class="alert-error" role="alert">
+		<i class="fas fa-exclamation-circle"></i>
+		<?= html_escape($error_message) ?>
+	</div>
+<?php endif; ?>
+
+<!-- ================= HASIL ================= -->
+<?php if ($search_mode): ?>
+	<div id="traceability-loading">
+		<i class="fas fa-spinner fa-spin"></i> Memuat data...
+	</div>
+
+	<table id="traceabilityTable" class="table">
+		<thead style="display:none;">
+			<tr><th>Traceability</th></tr>
+		</thead>
+		<tbody></tbody>
+	</table>
+<?php endif; ?>
 
 </div>
 

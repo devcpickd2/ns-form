@@ -22,6 +22,18 @@ if (!function_exists('can_access')) {
             return false;
         }
 
+        // MODE AUDIT: tombol yang disembunyikan di semua form,
+        // termasuk untuk superadmin. Atur daftarnya di sini.
+        $disembunyikan = [
+            'can access audit mode',
+            'can access recycle',
+            'can access delete button',
+        ];
+
+        if (is_mode_audit() && in_array($permission_key, $disembunyikan, true)) {
+            return false;
+        }
+
         // Superadmin (tipe_user = 9) mendapatkan akses penuh
         // tanpa perlu memeriksa permission di database.
         if ((int) $tipe_user === 9) {
@@ -42,4 +54,3 @@ if (!function_exists('can_access')) {
         );
     }
 }
- 

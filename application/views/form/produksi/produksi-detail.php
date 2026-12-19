@@ -211,6 +211,10 @@ $fmt = function ($tgl) {
                   <th class="bg-light">Waktu Mixing Premix</th>
                   <td><?= html_escape($durasi); ?></td>
                 </tr>
+                <tr>
+                  <th class="bg-light" style="width: 45%;">Kadar Garam</th>
+                  <td><?= html_escape($produksi->kadar_garam ?? '-'); ?></td>
+                </tr>
               </tbody>
             </table>
           </div>

@@ -40,7 +40,7 @@ class Pengemasan_model extends CI_Model {
 			],
 			[
 				'field' => 'kondisi_produk',
-				'label' => 'Product Condition',
+				'label' => 'Product Condition', 
 				// 'rules' => 'required'
 			],
 			[
@@ -192,6 +192,10 @@ class Pengemasan_model extends CI_Model {
 
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -206,6 +210,10 @@ class Pengemasan_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('pengemasan', [
@@ -246,10 +254,114 @@ class Pengemasan_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+		return [
+			'table' => 'pengemasan',
+
+			'mapping' => [
+				'Tanggal'                    => 'date',
+				'Shift'                      => 'shift',
+				'Pukul'                      => 'waktu',
+				'Nama Produk'                => 'nama_produk',
+				'Kode Produksi'              => 'kode_produksi',
+				'Best Before'                => 'best_before',
+				'Kondisi Produk'             => 'kondisi_produk',
+				'Kondisi Seal Kemasan'       => 'kondisi_seal',
+				'Berat Kotor per Pack (g)'   => 'berat_pack',
+				'Berat Kotor per Renceng (g)'=> 'berat_renceng',
+				'Berat Kotor per Inner Box (g)' => 'berat_inner',
+				'Berat Kotor per Binded (g)' => 'berat_binded',
+				'Berat Kotor per Carton (g)' => 'berat_carton',
+				'Labelisasi'                 => 'labelisasi',
+				'Kondisi Karton Box'         => 'kondisi_karton',
+				'Keterangan'                 => 'keterangan',
+			],
+
+			'rules' => [
+				'date'          => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'shift'         => 'required|in_list[1,2,3]',
+				'waktu'         => 'required',
+				'nama_produk'   => 'required',
+				'kode_produksi' => 'required',
+				'best_before'   => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+			],
+
+			// dropdown di template
+			'master' => [
+				'shift' => ['1', '2', '3'],
+			],
+
+			// tanggal: serial Excel / dd-mm-yyyy -> yyyy-mm-dd
+			'date' => ['date', 'best_before'],
+			// jam: serial Excel -> HH:MM
+			'time' => ['waktu'],
+
+			// Tanggal dan Shift boleh kosong, ikut baris di atasnya
+			'fill_down' => ['date', 'shift'],
+
+			// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('pengemasan')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where('shift', $r['shift'])
+				->where('waktu', $r['waktu'])
+				->where('nama_produk', $r['nama_produk'])
+				->where('kode_produksi', $r['kode_produksi'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', 1, '08:30', 'Nama Produk A', 'KODE-001', '11-12-2027', 'Baik', 'Baik', 25, 150, 600, 1200, 6000, 'Sesuai', 'Baik', 'Contoh keterangan (opsional)'],
+				['', '', '10:30', 'Nama Produk A', 'KODE-001', '11-12-2027', 'Baik', 'Baik', 25, 151, 600, 1200, 6001, 'Sesuai', 'Baik', ''],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Satu baris = satu data pemeriksaan (satu pukul, satu produk).',
+				'2. Tanggal dan Best Before: hari-bulan-tahun, contoh 11-12-2026. Shift: pilih dari dropdown (1, 2, atau 3).',
+				'3. Tanggal dan Shift boleh dikosongkan pada baris di bawahnya, otomatis ikut baris di atasnya.',
+				'4. Pukul diisi format jam, contoh 08:30.',
+				'5. Tanggal, Shift, Pukul, Nama Produk, Kode Produksi, dan Best Before wajib diisi.',
+				'6. Kondisi, berat, labelisasi, dan keterangan boleh dikosongkan.',
+				'7. Nama Produk dan Kode Produksi harus sama persis dengan data di sistem.',
+				'8. Data dengan tanggal, shift, pukul, produk, dan kode produksi yang sama dengan data di sistem akan dilewati.',
+				'9. Isi data di sheet "Data Import". Sheet ini hanya contoh.',
+				'10. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+			// sama seperti insert()
+			'transform' => function ($r) use ($username, $plant) {
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+				$fields = ['nama_produk', 'kode_produksi', 'kondisi_produk', 'kondisi_seal',
+				'berat_pack', 'berat_renceng', 'berat_inner', 'berat_binded', 'berat_carton',
+				'labelisasi', 'kondisi_karton', 'keterangan'];
+				foreach ($fields as $f) {
+					$r[$f] = trim((string) ($r[$f] ?? ''));
+				}
+				$r['uuid']            = Uuid::uuid4()->toString();
+				$r['username']        = $username;
+				$r['plant']           = $plant;
+				$r['status_produksi'] = '0';
+				$r['nama_produksi']   = null;
+				$r['status_spv']      = '0';
+				return $r;
+			},
+		];
+	}
+	
 	public function get_summary($tanggal = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('pengemasan_active', 'pengemasan');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date)', $tanggal);
@@ -399,7 +511,7 @@ class Pengemasan_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('pengemasan.deleted_at IS NOT NULL', null, false);
     		$this->db->where('pengemasan.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -420,7 +532,7 @@ class Pengemasan_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('pengemasan');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM pengemasan_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = pengemasan.uuid)))", NULL, FALSE);
     	} else {
@@ -538,9 +650,10 @@ class Pengemasan_model extends CI_Model {
 
     	$status = $prod . '<br>' . $spv;
 
+    	$audit = is_mode_audit();
 		// Kolom Action
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('pengemasan/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

@@ -111,24 +111,12 @@ class Suhu_model extends CI_Model {
 		return $ok;
 	}
 
-	// public function rules_verifikasi()
-	// {
-	// 	return[
-	// 		[
-	// 			'field' => 'status_spv',
-	// 			'label' => 'Date',
-	// 			'rules' => 'required'
-	// 		],
-	// 		[
-	// 			'field' => 'catatan_spv',
-	// 			'label' => 'Notes'
-	// 		]
-
-	// 	];
-	// }
-
 	public function verifikasi_update($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where('status_produksi', '1')
 		->where_in('status_spv', ['0', ''])
@@ -143,6 +131,10 @@ class Suhu_model extends CI_Model {
 
 	public function approve_produksi($uuid)
 	{
+		// MODE AUDIT: hanya salinan audit yang boleh diubah
+		if (is_mode_audit()) {
+			$this->db->where('is_audit', 1);
+		}
 		$this->db->where('uuid', $uuid)
 		->where_in('status_produksi', ['0', ''])
 		->update('suhu', [
@@ -185,10 +177,118 @@ class Suhu_model extends CI_Model {
 		return $this->db->affected_rows();
 	}
 
+	public function import_config()
+	{
+		$username = $this->session->userdata('username');
+		$plant    = $this->session->userdata('plant');
+
+    // nama lokasi => [kolom suhu, kolom rh] (nama harus sama dengan di form)
+		$lokasi = [
+			'Ruang Produksi'     => ['rp_suhu', 'rp_rh'],
+			'Area Packing'       => ['ap_suhu', 'ap_rh'],
+			'Gudang Finish Good' => ['fg_suhu', 'fg_rh'],
+		];
+
+		return [
+			'table' => 'suhu',
+
+			'mapping' => [
+				'Tanggal'                      => 'date',
+				'Pukul'                        => 'pukul',
+				'Shift'                        => 'shift',
+				'Suhu Ruang Produksi (°C)'     => 'rp_suhu',
+				'RH Ruang Produksi (%)'        => 'rp_rh',
+				'Suhu Area Packing (°C)'       => 'ap_suhu',
+				'RH Area Packing (%)'          => 'ap_rh',
+				'Suhu Gudang Finish Good (°C)' => 'fg_suhu',
+				'RH Gudang Finish Good (%)'    => 'fg_rh',
+				'Keterangan'                   => 'keterangan',
+				'Catatan'                      => 'catatan',
+			],
+
+			'rules' => [
+				'date'    => 'required|regex_match[/^\d{4}-\d{2}-\d{2}$/]',
+				'pukul'   => 'required|regex_match[/^\d{2}:\d{2}$/]',
+				'shift'   => 'required|in_list[1,2,3]',
+				'rp_suhu' => 'numeric', 'rp_rh' => 'numeric',
+				'ap_suhu' => 'numeric', 'ap_rh' => 'numeric',
+				'fg_suhu' => 'numeric', 'fg_rh' => 'numeric',
+				'lokasi'  => 'required', 
+			],
+
+			'master' => [
+				'shift' => ['1', '2', '3'],
+			],
+
+			'date' => ['date'],
+			'time' => ['pukul'],
+
+        // kolom bantu yang dibuang sebelum insert
+			'drop' => ['rp_suhu', 'rp_rh', 'ap_suhu', 'ap_rh', 'fg_suhu', 'fg_rh'],
+
+			// true = sudah ada di database, baris dilewati
+			'exists' => function ($r) {
+				return $this->db->from('suhu')
+				->where('plant', $r['plant'])
+				->where('DATE(date)', $r['date'])
+				->where("TIME_FORMAT(pukul, '%H:%i') =", $r['pukul'])
+				->where('is_audit', 0)
+				->where('deleted_at IS NULL', null, false)
+				->count_all_results() > 0;
+			},
+
+			'example' => [
+				['11-12-2026', '08:00', 1, 26.5, 55, 27, 60, 30, 65, '', ''],
+				['11-12-2026', '10:00', 1, 27, 58, '', '', '', '', 'Area Packing tidak dicek', ''],
+			],
+
+			'notes' => [
+				'CARA MENGISI:',
+				'1. Isi data di sheet "Data Import" mulai baris ke-2. Sheet ini hanya contoh dan tidak ikut diimport.',
+				'2. Kolom bertanda * wajib diisi.',
+				'3. Tanggal: hari-bulan-tahun, contoh 11-12-2026.',
+				'4. Pukul: jam:menit format 24 jam, contoh 08:00 atau 14:30.',
+				'5. Shift: pilih dari dropdown (1, 2, atau 3).',
+				'6. Suhu dan RH: angka, boleh pakai titik atau koma (contoh 26.5 atau 26,5).',
+				'7. Lokasi yang tidak dicek: kosongkan kolom suhu dan RH-nya. Minimal 1 lokasi harus terisi.',
+				'8. Jangan mengubah atau menghapus header (baris pertama).',
+			],
+
+			'transform' => function ($r) use ($lokasi, $username, $plant) {
+				$arr = [];
+				foreach ($lokasi as $nama => $k) {
+					foreach ($k as $f) {
+						if (isset($r[$f])) $r[$f] = str_replace(',', '.', $r[$f]);
+					}
+					$suhu = $r[$k[0]] ?? '';
+					$rh   = $r[$k[1]] ?? '';
+					if ($suhu !== '' || $rh !== '') {
+						$arr[] = ['nama' => $nama, 'suhu' => (string) $suhu, 'rh' => (string) $rh];
+					}
+				}
+				$r['lokasi'] = $arr ? json_encode($arr) : '';
+
+				if (isset($r['shift']) && is_numeric($r['shift'])) {
+					$r['shift'] = (string) (int) $r['shift'];
+				}
+
+            // sama seperti insert()
+				$r['uuid']            = Uuid::uuid4()->toString();
+				$r['username']        = $username;
+				$r['plant']           = $plant;
+				$r['status_produksi'] = '0';
+				$r['nama_produksi']   = null;
+				$r['status_spv']      = '0';
+				$r['created_at']      = date('Y-m-d H:i:s');
+				return $r;
+			},
+		];
+	}
+
 	public function get_summary($tanggal = null, $shift = null)
 	{
 		$this->db->select("COUNT(*) AS total, SUM(status_produksi = '1') AS approved, SUM(status_spv = '1') AS verified", false);
-		$this->db->where('is_audit', 0);
+		apply_audit_filter('suhu_active', 'suhu');
 
 		if (!empty($tanggal)) {
 			$this->db->where('DATE(date)', $tanggal);
@@ -221,6 +321,7 @@ class Suhu_model extends CI_Model {
 	public function get_suhu_hari_ini() 
 	{
 		$today = date('Y-m-d');
+		apply_audit_filter('suhu_active', 'suhu');
 		$rows = $this->db->select('lokasi, pukul')
 		->from('suhu_active suhu')
 		->where('is_audit', 0)
@@ -233,6 +334,7 @@ class Suhu_model extends CI_Model {
 
 	public function get_suhu_by_date($tanggal) 
 	{
+		apply_audit_filter('suhu_active', 'suhu');
 		$rows = $this->db->select('lokasi, pukul')
 		->from('suhu_active suhu')
 		->where('is_audit', 0)
@@ -428,7 +530,7 @@ class Suhu_model extends CI_Model {
     		// hanya data real yang terhapus (salinan audit ikut otomatis)
     		$this->db->where('suhu.deleted_at IS NOT NULL', null, false);
     		$this->db->where('suhu.is_audit', 0);
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->group_start();
     		$this->db->where('is_audit', 1);
     		$this->db->or_group_start();
@@ -449,7 +551,7 @@ class Suhu_model extends CI_Model {
     		$this->db->where('deleted_at IS NOT NULL', null, false);
     		$this->db->where('is_audit', 0);
     		return $this->db->count_all_results('suhu');
-    	} elseif ($this->audit_mode) {
+    	} elseif ($this->audit_mode || is_mode_audit()) {
     		$this->db->where("
     			(is_audit = 1 OR (is_audit = 0 AND NOT EXISTS (SELECT 1 FROM suhu_active audit WHERE audit.is_audit = 1 AND audit.source_uuid = suhu.uuid)))", NULL, FALSE);
     	} else {
@@ -620,8 +722,9 @@ class Suhu_model extends CI_Model {
     	$status = $prod . '<br>' . $spv;
 
 		// Kolom Action
+    	$audit = is_mode_audit();
     	$action = '';
-    	if (can_access('can access edit button') && (string)$spv_st !== '1') {
+    	if (can_access('can access edit button') && ($audit || $spv_st !== '1')) {
     		$action .= '<a href="' . base_url('suhu/edit/' . $uuid) . '" class="btn btn-warning btn-sm mr-1" title="Update"><i class="fas fa-edit"></i></a>';
     	}
 

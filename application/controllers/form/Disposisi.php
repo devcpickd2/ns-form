@@ -18,7 +18,7 @@ class Disposisi extends CI_Controller {
 		$this->load->model('pegawai_model');
 		$this->load->model('data_form_model');
 		$this->load->library('datatable_ssr');
-		if(!$this->auth_model->current_user()){
+		if(!$this->auth_model->current_user()){ 
 			redirect('login');
 		}
 	}
@@ -42,7 +42,7 @@ class Disposisi extends CI_Controller {
 		$rules = $this->disposisi_model->rules();
 		$this->form_validation->set_rules($rules);
 
-		if ($this->form_validation->run() == TRUE) {
+		if ($this->form_validation->run() == TRUE) { 
 			$insert = $this->disposisi_model->insert();
 			if ($insert) {
 				$this->session->set_flashdata('success_msg', 'Data Disposisi Produk dan Prosedur berhasil di simpan');
@@ -75,8 +75,9 @@ class Disposisi extends CI_Controller {
 		if ($this->form_validation->run() == TRUE) {
 			if ((int) $disposisi->is_audit === 1) {
 				$update = $this->disposisi_model->update_audit($uuid);
-				$success_msg = 'Data Audit Disposisi Produk dan Prosedur berhasil di Update';
-				$error_msg = 'Data Audit Disposisi Produk dan Prosedur gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Disposisi Produk berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Disposisi Produk gagal di Update';
 			} else {
 				$update = $this->disposisi_model->update($uuid);
 				$success_msg = 'Data Disposisi Produk dan Prosedur berhasil di Update';
@@ -89,10 +90,9 @@ class Disposisi extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ((int) $disposisi->is_audit === 1) {
+			if ((int) $disposisi->is_audit === 1 && !is_mode_audit()) {
 				redirect('disposisi/audit');
 			}
-
 			redirect('disposisi');
 		}
 
@@ -236,6 +236,11 @@ class Disposisi extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->disposisi_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->disposisi_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -297,13 +302,49 @@ class Disposisi extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->disposisi_model->import_config(), 'Template_Disposisi.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('disposisi');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->disposisi_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena tanggal dan nomor sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('disposisi');
+	}
+
 	public function summary()
 	{
 		$s = $this->disposisi_model->get_summary($this->input->get('tanggal'));
-
-		$this->output
-		->set_content_type('application/json')
-		->set_output(json_encode($s));
+		$this->output->set_content_type('application/json')->set_output(json_encode($s));
 	}
 
 	public function cetak()
@@ -332,7 +373,7 @@ class Disposisi extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'disposisi/audit' : 'disposisi');
+			redirect($audit && !is_mode_audit() ? 'disposisi/audit' : 'disposisi');
 		}
 		$data['disposisi'] = $disposisi_data_verif;
 		$data['disposisi']->nama_lengkap_qc = $this->pegawai_model->get_nama_lengkap($data['disposisi']->username);

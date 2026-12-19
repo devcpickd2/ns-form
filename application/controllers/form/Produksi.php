@@ -24,7 +24,7 @@ class Produksi extends CI_Controller {
 		if(!$this->auth_model->current_user()){
 			redirect('login');
 		}
-	}
+	} 
 
 	public function index()
 	{  
@@ -32,7 +32,10 @@ class Produksi extends CI_Controller {
 			return $this->datatable_ssr->run($this->produksi_model, 'format_datatable_row');
 		}
 
-		$data = ['active_nav' => 'produksi'];
+		$data = [
+			'active_nav' => 'produksi',
+			'produk'     => $this->produk_model->get_all()
+		];
 
 		$this->load->view('partials/head', $data);
 		$this->load->view('form/produksi/produksi', $data);
@@ -164,7 +167,7 @@ class Produksi extends CI_Controller {
 					);
 				}
 
-				redirect('produksi/audit');
+				redirect(is_mode_audit() ? 'produksi' : 'produksi/audit');
 				return;
 			}
 
@@ -430,6 +433,11 @@ class Produksi extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->produksi_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->produksi_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -439,6 +447,11 @@ class Produksi extends CI_Controller {
 	{
 		if (!can_access('can access approve button')) {
 			return $this->_json(false, 'Tidak punya akses');
+		}
+
+		$uuid = uuid_audit($this->produksi_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
 		}
 
 		return $this->produksi_model->approve_produksi($uuid)
@@ -489,6 +502,57 @@ class Produksi extends CI_Controller {
 		return $jml > 0
 		? $this->_json(true, $jml . ' data berhasil diverifikasi')
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
+	}
+
+	public function download_template()
+	{
+		if (!can_access('can access import')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$produk_uuid = $this->input->get('produk');
+		$produk = $produk_uuid ? $this->db->get_where('produk', ['uuid' => $produk_uuid])->row() : null;
+		if (!$produk) {
+			$this->session->set_flashdata('error_msg', 'Pilih produk terlebih dahulu.');
+			redirect('produksi');
+		}
+
+		$this->load->library('excel_import');
+		$nama_file = preg_replace('/[^A-Za-z0-9 _-]/', '', $produk->nama_produk);
+		$this->excel_import->template(
+			$this->produksi_model->import_config($produk_uuid),
+			'Template_Produksi_' . $nama_file . '.xlsx'
+		);
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access import')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('produksi');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->produksi_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('produksi');
 	}
 
 	public function summary()
@@ -578,7 +642,7 @@ class Produksi extends CI_Controller {
 
 		if (!$produksi_data || !$produksi_data_verif) {
 			$this->session->set_flashdata('error_msg', 'Data tidak ditemukan untuk tanggal dan produk yang dipilih.');
-			redirect($audit ? 'produksi/audit' : 'produksi');
+			redirect($audit && !is_mode_audit() ? 'produksi/audit' : 'produksi');
 		}
 
 		$data['produksi_data'] = $produksi_data;
@@ -654,7 +718,7 @@ class Produksi extends CI_Controller {
 			}
 			$pdf->Ln();
 
-			$pdf->Cell(320, 4, 'Bahan Baku', 1, 0, 'L');
+			$pdf->Cell(320, 4, 'BAHAN BAKU', 1, 0, 'L');
 			$pdf->Ln();
 
 			$premixColumns = [];
@@ -688,7 +752,7 @@ class Produksi extends CI_Controller {
 				$this->pdf_row($pdf, $cells, 4, 4);
 			}
 
-			$pdf->Cell(40, 4, 'Premix', 1, 0, 'L');
+			$pdf->Cell(40, 4, 'PREMIX', 1, 0, 'L');
 			foreach ($chunk as $item) {
 				$pdf->Cell(25, 4, 'Kode', 1, 0, 'C');
 				$pdf->Cell(10, 4, 'Sens', 1, 0, 'C');
@@ -754,7 +818,16 @@ class Produksi extends CI_Controller {
 			}
 			$pdf->Ln();
 
-			$pdf->Cell(320, 4, 'Sensori', 1, 0, 'L');
+			$pdf->Cell(40, 4, 'Kadar Garam (%)', 1, 0, 'L');
+			foreach ($chunk as $item) {
+				$pdf->Cell(35, 4, $item->kadar_garam, 1, 0, 'C');
+			}
+			for ($i = 0; $i < $emptyColumns; $i++) {
+				$pdf->Cell(35, 4, '', 1, 0, 'C');
+			}
+			$pdf->Ln();
+
+			$pdf->Cell(320, 4, 'SENSORI', 1, 0, 'L');
 			$pdf->Ln();
 
 			$sensori_fields = [
@@ -1063,8 +1136,8 @@ class Produksi extends CI_Controller {
 		$this->load->model('produksi_model');
 		$this->load->model('pegawai_model');
 
-		$produksi_data = $this->produksi_model->get_by_date_and_produk($tanggal, $nama_produk);
-		$produksi_data_verif = $this->produksi_model->get_last_verif_by_date_and_produk($tanggal, $nama_produk);
+		$produksi_data = $this->produksi_model->get_by_date_and_produk($tanggal, $nama_produk, is_mode_audit());
+		$produksi_data_verif = $this->produksi_model->get_last_verif_by_date_and_produk($tanggal, $nama_produk, is_mode_audit());
 
 		if (!$produksi_data || !$produksi_data_verif) {
 			$this->session->set_flashdata('error_msg', 'Data tidak ditemukan untuk tanggal dan produk yang dipilih.');

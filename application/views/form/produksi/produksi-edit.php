@@ -1,4 +1,9 @@
-<?php $is_audit = (int) $produksi->is_audit === 1; ?>
+<?php
+// $is_audit_row : baris ini salinan audit (packing dan nama bahan terbuka)
+// $is_audit     : tampilan khusus audit (banner, judul, breadcrumb), disembunyikan di Mode Audit
+$is_audit_row = (int) $produksi->is_audit === 1;
+$is_audit     = $is_audit_row && !is_mode_audit();
+?>
 <div class="container-fluid">
     <?php if ($is_audit): ?>
         <div class="audit-banner-container container-fluid px-0">
@@ -108,24 +113,47 @@
                 <!-- Mixing -->
                 <div class="form-section">
                     <div class="form-section__title"><i class="fas fa-blender"></i> Mixing</div>
+                    <!-- Baris 1: Hasil Mixing -->
                     <div class="form-row">
-                        <div class="col-md-4 mb-3">
+                        <div class="col-md-6 mb-3">
                             <label>Hasil Mixing</label>
                             <select name="hasil_mixing" class="form-control <?= form_error('hasil_mixing') ? 'is-invalid' : '' ?>">
                                 <option value="Oke" <?= set_value('hasil_mixing', $produksi->hasil_mixing) == 'Oke' ? 'selected' : '' ?>>Oke</option>
                                 <option value="Tidak Oke" <?= set_value('hasil_mixing', $produksi->hasil_mixing) == 'Tidak Oke' ? 'selected' : '' ?>>Tidak Oke</option>
                             </select>
-                            <div class="invalid-feedback <?= form_error('hasil_mixing') ? 'd-block' : '' ?>"><?= form_error('hasil_mixing') ?></div>
+                            <div class="invalid-feedback <?= form_error('hasil_mixing') ? 'd-block' : '' ?>">
+                                <?= form_error('hasil_mixing') ?>
+                            </div>
                         </div>
-                        <div class="col-md-4 mb-3">
+                    </div>
+
+                    <!-- Baris 2: Waktu Mixing -->
+                    <div class="form-row">
+                        <div class="col-md-6 mb-3">
                             <label>Waktu Mulai Mixing</label>
                             <input type="time" name="waktu_mulai_mixing" class="form-control <?= form_error('waktu_mulai_mixing') ? 'is-invalid' : '' ?>" value="<?= set_value('waktu_mulai_mixing', $produksi->waktu_mulai_mixing); ?>">
-                            <div class="invalid-feedback <?= form_error('waktu_mulai_mixing') ? 'd-block' : '' ?>"><?= form_error('waktu_mulai_mixing') ?></div>
+                            <div class="invalid-feedback <?= form_error('waktu_mulai_mixing') ? 'd-block' : '' ?>">
+                                <?= form_error('waktu_mulai_mixing') ?>
+                            </div>
                         </div>
-                        <div class="col-md-4 mb-3">
+
+                        <div class="col-md-6 mb-3">
                             <label>Waktu Selesai Mixing</label>
                             <input type="time" name="waktu_selesai_mixing" class="form-control <?= form_error('waktu_selesai_mixing') ? 'is-invalid' : '' ?>" value="<?= set_value('waktu_selesai_mixing', $produksi->waktu_selesai_mixing); ?>">
-                            <div class="invalid-feedback <?= form_error('waktu_selesai_mixing') ? 'd-block' : '' ?>"><?= form_error('waktu_selesai_mixing') ?></div>
+                            <div class="invalid-feedback <?= form_error('waktu_selesai_mixing') ? 'd-block' : '' ?>">
+                                <?= form_error('waktu_selesai_mixing') ?>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Baris 3: Kadar Garam -->
+                    <div class="form-row">
+                        <div class="col-md-6 mb-3">
+                            <label>Kadar Garam (%)</label>
+                            <input type="number" name="kadar_garam" step="0.1" class="form-control <?= form_error('kadar_garam') ? 'is-invalid' : '' ?>" value="<?= set_value('kadar_garam', $produksi->kadar_garam); ?>">
+                            <div class="invalid-feedback <?= form_error('kadar_garam') ? 'd-block' : '' ?>">
+                                <?= form_error('kadar_garam') ?>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -148,7 +176,7 @@
                     </div>
                 </div>
 
-                <?php if ($is_audit): ?>
+                <?php if ($is_audit_row): ?>
                     <?php
                     $tanggal_packing = (!empty($produksi->date_packing) && $produksi->date_packing != '0000-00-00')
                     ? date('Y-m-d', strtotime($produksi->date_packing))
@@ -257,7 +285,7 @@
     $(document).ready(function () {
         const rawmatData = <?= json_encode($produksi->raw_mat ?? []); ?>;
         const premixData = <?= json_encode($produksi->premix ?? []); ?>;
-        const namaReadonly = <?= !$is_audit ? 'true' : 'false'; ?>;
+        const namaReadonly = <?= !$is_audit_row ? 'true' : 'false'; ?>;
 
         function esc(t) {
             return $('<div>').text(t == null ? '' : t).html().replace(/"/g, '&quot;');

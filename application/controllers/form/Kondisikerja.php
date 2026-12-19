@@ -16,7 +16,7 @@ class Kondisikerja extends CI_Controller {
 		$this->load->model('kondisikerja_model');
 		$this->load->model('data_form_model');
 		$this->load->model('Master_audit_model');
-		$this->load->library('datatable_ssr');
+		$this->load->library('datatable_ssr'); 
 		if(!$this->auth_model->current_user()){
 			redirect('login');
 		}
@@ -62,7 +62,6 @@ class Kondisikerja extends CI_Controller {
 		$this->load->view('partials/footer');
 	}
 
-
 	// edit audit dan user dilakukan di form yang sama
 	public function edit($uuid)
 	{
@@ -86,8 +85,9 @@ class Kondisikerja extends CI_Controller {
 		if ($this->form_validation->run() == TRUE) {
 			if ($is_audit) {
 				$update = $this->kondisikerja_model->update_audit($uuid);
-				$success_msg = 'Data Audit Kondisi Kerja Selama Produksi berhasil di Update';
-				$error_msg = 'Data Audit Kondisi Kerja Selama Produksi gagal di Update';
+				$label = is_mode_audit() ? '' : 'Audit ';
+				$success_msg = 'Data ' . $label . 'Kondisi Kerja berhasil di Update';
+				$error_msg = 'Data ' . $label . 'Kondisi Kerja gagal di Update';
 			} else {
 				$update = $this->kondisikerja_model->update($uuid);
 				$success_msg = 'Data Kondisi Kerja Selama Produksi berhasil di Update';
@@ -100,10 +100,9 @@ class Kondisikerja extends CI_Controller {
 				$this->session->set_flashdata('error_msg', $error_msg);
 			}
 
-			if ($is_audit) {
+			if ((int) $kondisikerja->is_audit === 1 && !is_mode_audit()) {
 				redirect('kondisikerja/audit');
 			}
-
 			redirect('kondisikerja');
 		}
 
@@ -248,6 +247,11 @@ class Kondisikerja extends CI_Controller {
 		if (!in_array($status, ['1', '2'], true)) return $this->_json(false, 'Status tidak valid');
 		if ($status === '2' && $catatan === '')   return $this->_json(false, 'Catatan revisi wajib diisi');
 
+		$uuid = uuid_audit($this->kondisikerja_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
+		}
+
 		return $this->kondisikerja_model->verifikasi_update($uuid)
 		? $this->_json(true)
 		: $this->_json(false, 'Data sudah diverifikasi');
@@ -257,6 +261,11 @@ class Kondisikerja extends CI_Controller {
 	{
 		if (!can_access('can access approve button')) {
 			return $this->_json(false, 'Tidak punya akses');
+		}
+
+		$uuid = uuid_audit($this->kondisikerja_model, $uuid);
+		if (!$uuid) {
+			return $this->_json(false, 'Gagal membuat salinan audit');
 		}
 
 		return $this->kondisikerja_model->approve_produksi($uuid)
@@ -309,6 +318,45 @@ class Kondisikerja extends CI_Controller {
 		: $this->_json(false, 'Tidak ada data yang bisa diverifikasi (pastikan sudah di-approve produksi)');
 	}
 
+	public function download_template()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+		$this->load->library('excel_import');
+		$this->excel_import->template($this->kondisikerja_model->import_config(), 'Template_Kondisi_Kerja.xlsx');
+	}
+
+	public function import_excel()
+	{
+		if (!can_access('can access add button')) {
+			show_error('Anda tidak memiliki akses ke halaman ini.', 403);
+		}
+
+		$f   = $_FILES['file'] ?? null;
+		$ext = $f ? strtolower(pathinfo($f['name'], PATHINFO_EXTENSION)) : '';
+		if (!$f || $f['error'] !== 0 || !in_array($ext, ['xlsx', 'xls']) || $f['size'] > 10 * 1024 * 1024) {
+			$this->session->set_flashdata('error_msg', 'File harus .xlsx / .xls, maksimal 10MB.');
+			redirect('kondisikerja');
+		}
+
+		$this->load->library('excel_import');
+		$res = $this->excel_import->import($f['tmp_name'], $this->kondisikerja_model->import_config());
+
+		$info = [];
+		if ($res['success'] > 0) $info[] = "{$res['success']} data berhasil diimport";
+		if (!empty($res['skipped'])) $info[] = "{$res['skipped']} data dilewati karena tanggal, jam, dan area sudah ada";
+		if ($info) {
+			$this->session->set_flashdata('success_msg', implode(', ', $info));
+		}
+
+		if (!empty($res['errors'])) {
+			$this->session->set_flashdata('error_msg', implode('<br>', array_slice($res['errors'], 0, 10)));
+		}
+
+		redirect('kondisikerja');
+	}
+
 	public function summary()
 	{
 		$s = $this->kondisikerja_model->get_summary($this->input->get('tanggal'));
@@ -344,7 +392,7 @@ class Kondisikerja extends CI_Controller {
 				'Data tidak ditemukan untuk tanggal yang dipilih.'
 			);
 
-			redirect($audit ? 'kondisikerja/audit' : 'kondisikerja');
+			redirect($audit && !is_mode_audit() ? 'kondisikerja/audit' : 'kondisikerja');
 		}
 
 		$data['kondisikerja'] = $kondisikerja_data_verif;
